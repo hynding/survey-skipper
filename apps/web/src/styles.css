@@ -135,7 +135,18 @@ main.embed { padding-top: 0.5rem; }
 .form-editor button { font: inherit; font-size: 0.85rem; padding: 0.3rem 0.7rem; border: 1px solid var(--line); border-radius: 0.4rem; background: transparent; color: var(--fg); cursor: pointer; }
 .form-editor button.add { align-self: flex-start; border-color: var(--accent); color: var(--accent); }
 .form-editor button.link { border: none; color: var(--accent); text-decoration: underline; padding: 0 0.25rem; }
-.form-editor .card-actions { position: absolute; top: 0.5rem; right: 0.75rem; display: flex; gap: 0.25rem; }
+.form-editor .card-actions { position: absolute; top: -1.25rem; right: 0.5rem; display: flex; gap: 0.25rem; }
+.form-editor .card-actions button { background: var(--card); display: inline-flex; align-items: center; justify-content: center; min-width: 2rem; min-height: 1.9rem; }
+.form-editor .card-actions button:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
+.form-editor .card-actions button.danger:hover { border-color: var(--danger); color: var(--danger); }
+.form-editor .confirm { border: 1px solid var(--danger); border-radius: 0.5rem; padding: 0.5rem 0.75rem; margin: 0.25rem 0 0.75rem; background: var(--bg); }
+.form-editor .confirm p { margin: 0; font-size: 0.9rem; }
+.form-editor .confirm strong { color: var(--danger); }
+.form-editor button.danger.solid { background: var(--danger); border-color: var(--danger); color: var(--card); }
+.form-editor .question-card.selected { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); }
+.graph .node.selectable { cursor: pointer; }
+.graph .node.selectable:hover rect, .graph .node.selectable:focus-visible rect { stroke: var(--accent); stroke-width: 2; }
+.graph .node.selectable:focus { outline: none; }
 .form-editor h4 { margin: 0.75rem 0 0.4rem; font-size: 0.85rem; font-weight: 600; }
 .form-editor table { width: 100%; border-collapse: collapse; }
 .form-editor th { text-align: left; font-size: 0.75rem; font-weight: 500; color: var(--muted); }

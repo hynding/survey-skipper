@@ -119,6 +119,7 @@ export function FormEditor({ value, onChange }: FormEditorProps) {
           count={questions.length}
           question={q}
           ids={ids}
+          inbound={questions.reduce((n, other, j) => n + (j === i ? 0 : (other.rules ?? []).filter((r) => r.goTo !== undefined && String(r.goTo) === String(q.id)).length), 0)}
           onChange={(next) => { updateQuestion(i, next); }}
           onMove={(by) => { move(i, by); }}
           onRemove={() => { remove(i); }}
@@ -153,12 +154,35 @@ interface QuestionCardProps {
   count: number;
   question: QuestionInput;
   ids: QuestionId[];
+  /** How many rules on other questions go to this one. */
+  inbound: number;
   onChange: (q: QuestionInput) => void;
   onMove: (by: -1 | 1) => void;
   onRemove: () => void;
 }
 
-function QuestionCard({ index, count, question: q, ids, onChange, onMove, onRemove }: QuestionCardProps) {
+function plural(n: number, noun: string): string {
+  return `${String(n)} ${noun}${n === 1 ? '' : 's'}`;
+}
+
+/** The warning shown before a question is removed: what goes with it, and what will point nowhere. Exported for tests. */
+export function removalWarning(q: QuestionInput, inbound: number): string {
+  const parts = [plural(q.answers?.length ?? 0, 'answer option'), plural(q.rules?.length ?? 0, 'rule')];
+  const lost = `Its text, ${parts.join(' and ')} will be deleted.`;
+  const dangling = inbound > 0 ? ` ${plural(inbound, 'rule')} on other questions ${inbound === 1 ? 'goes' : 'go'} to it and will need a new target.` : '';
+  return `${lost}${dangling}`;
+}
+
+function TrashIcon() {
+  return (
+    <svg aria-hidden="true" focusable="false" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M3 6h18M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2m2 0v14a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V6M10 11v6M14 11v6" />
+    </svg>
+  );
+}
+
+function QuestionCard({ index, count, question: q, ids, inbound, onChange, onMove, onRemove }: QuestionCardProps) {
+  const [confirming, setConfirming] = useState(false);
   const name = `Question ${String(index + 1)}`;
   const set = <K extends keyof QuestionInput>(key: K, v: QuestionInput[K] | undefined) => {
     onChange(withField(q, key, v));
@@ -168,15 +192,36 @@ function QuestionCard({ index, count, question: q, ids, onChange, onMove, onRemo
   const rules = q.rules ?? [];
 
   return (
-    <fieldset className="card question-card" aria-label={name}>
+    <fieldset className="card question-card" aria-label={name} data-question-index={index}>
       <legend>
         {name} <code>{String(q.id)}</code>
       </legend>
       <div className="card-actions">
-        <button type="button" aria-label={`Move ${name} up`} disabled={index === 0} onClick={() => { onMove(-1); }}>↑</button>
-        <button type="button" aria-label={`Move ${name} down`} disabled={index === count - 1} onClick={() => { onMove(1); }}>↓</button>
-        <button type="button" aria-label={`Remove ${name}`} onClick={onRemove}>Remove</button>
+        <button type="button" aria-label={`Move ${name} up`} title="Move up" disabled={index === 0} onClick={() => { onMove(-1); }}>↑</button>
+        <button type="button" aria-label={`Move ${name} down`} title="Move down" disabled={index === count - 1} onClick={() => { onMove(1); }}>↓</button>
+        <button
+          type="button"
+          className="danger"
+          aria-label={`Remove ${name}`}
+          title="Remove question"
+          aria-expanded={confirming}
+          onClick={() => { setConfirming(true); }}
+        >
+          <TrashIcon />
+        </button>
       </div>
+      {confirming ? (
+        <div className="confirm" role="alertdialog" aria-label={`Remove ${name}?`}>
+          <p>
+            <strong>Remove {name} (<code>{String(q.id)}</code>)?</strong> {removalWarning(q, inbound)}
+          </p>
+          <div className="row">
+            <button type="button" className="danger solid" onClick={() => { setConfirming(false); onRemove(); }}>Remove question</button>
+            {/* Focus moves into the confirmation, onto the safe choice. */}
+            <button type="button" autoFocus onClick={() => { setConfirming(false); }}>Cancel</button>
+          </div>
+        </div>
+      ) : null}
       <div className="grid">
         <Field label="Id" value={textOf(q.id)} onChange={(t) => { onChange({ ...q, id: scalarFromText(t) as QuestionId }); }} />
         <label>
@@ -289,7 +334,7 @@ function OptionList({ title, noun, options, onChange, withScore, randomize, onRa
                   </td>
                 ) : null}
                 <td>
-                  <button type="button" aria-label={`Remove ${noun} ${String(i + 1)}`} onClick={() => { onChange(options.filter((_, j) => j !== i)); }}>✕</button>
+                  <button type="button" aria-label={`Remove ${noun} ${String(i + 1)}`} title={`Remove ${noun}`} onClick={() => { onChange(options.filter((_, j) => j !== i)); }}>✕</button>
                 </td>
               </tr>
             ))}
@@ -431,7 +476,7 @@ function RuleRow({ label, rule, ids, onChange, onRemove }: RuleRowProps) {
           <span>When</span>
         </label>
         {rule.if === undefined ? <span className="note">always</span> : null}
-        <button type="button" aria-label={`Remove ${label}`} onClick={onRemove}>✕</button>
+        <button type="button" aria-label={`Remove ${label}`} title="Remove rule" onClick={onRemove}>✕</button>
       </div>
       {rule.if !== undefined ? <ConditionEditor label={`${label} condition`} value={rule.if} onChange={(c) => { onChange({ ...rule, if: c }); }} /> : null}
       <div className="row">
