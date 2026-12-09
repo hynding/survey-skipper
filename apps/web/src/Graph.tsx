@@ -1,3 +1,4 @@
+import type React from 'react';
 import type { Edge, LintIssue, SurveyDefinition } from 'survey-skipper';
 
 const ROW = 64;
@@ -8,9 +9,17 @@ const LEFT = 8;
 /**
  * Draws a definition's branching structure: questions top to bottom in definition order, fall-through moves as short
  * arrows, rules and answer-map moves as arcs on the right (dashed when conditional), and endings at the bottom.
- * Questions with lint errors are outlined.
+ * Questions with lint errors are outlined. With `onSelect`, clicking a question (or Enter / Space on it) selects it.
  */
-export function Graph({ definition, edges, issues }: { definition: SurveyDefinition; edges: Edge[]; issues: LintIssue[] }) {
+export interface GraphProps {
+  definition: SurveyDefinition;
+  edges: Edge[];
+  issues: LintIssue[];
+  /** When set, question nodes are buttons that call this with the question's index. */
+  onSelect?: ((index: number) => void) | undefined;
+}
+
+export function Graph({ definition, edges, issues, onSelect }: GraphProps) {
   const ids = definition.questions.map((q) => String(q.id));
   const endings = [...new Set(edges.filter((e) => e.to === null).map((e) => e.ending ?? '(end)'))];
   const rowOf = (edge: Edge): number => (edge.to === null ? ids.length + endings.indexOf(edge.ending ?? '(end)') : ids.indexOf(String(edge.to)));
@@ -28,7 +37,7 @@ export function Graph({ definition, edges, issues }: { definition: SurveyDefinit
   const y = (row: number) => row * ROW + NODE_H / 2 + 8;
 
   return (
-    <svg className="graph" viewBox={`0 0 ${String(width)} ${String(height)}`} width={width} height={height} role="img" aria-label="Branching graph">
+    <svg className="graph" viewBox={`0 0 ${String(width)} ${String(height)}`} width={width} height={height} role={onSelect ? 'group' : 'img'} aria-label="Branching graph">
       <defs>
         <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
           <path d="M0,0 L10,5 L0,10 z" className="arrowhead" />
@@ -61,7 +70,26 @@ export function Graph({ definition, edges, issues }: { definition: SurveyDefinit
         const q = definition.questions[i];
         const text = q?.text ?? '';
         return (
-          <g key={id} transform={`translate(${String(LEFT)},${String(y(i) - NODE_H / 2)})`} className={`node ${flagged.get(id) ?? ''}`}>
+          <g
+            key={id}
+            transform={`translate(${String(LEFT)},${String(y(i) - NODE_H / 2)})`}
+            className={`node ${flagged.get(id) ?? ''}${onSelect ? ' selectable' : ''}`}
+            {...(onSelect
+              ? {
+                  role: 'button',
+                  tabIndex: 0,
+                  'aria-label': `Edit question ${id}`,
+                  onClick: () => { onSelect(i); },
+                  onKeyDown: (e: React.KeyboardEvent) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      onSelect(i);
+                    }
+                  },
+                }
+              : {})}
+          >
+            {onSelect ? <title>Edit {id} in the form</title> : null}
             <rect width={NODE_W} height={NODE_H} rx={8} />
             <text x={10} y={16} className="node-id">{id}</text>
             <text x={10} y={31} className="node-text">{text.length > 30 ? `${text.slice(0, 29)}…` : text}</text>

@@ -19,7 +19,9 @@ React 19), not published to npm.
   answers), then a card per question with its id, type, text, section, required flag, answer options (value, label,
   score, shuffle), matrix rows, `showIf` / `skipIf` and branching rules. Simple answer comparisons (`answer < 18`)
   get an operator menu and a value box; any other condition is edited as JsonLogic JSON, applied once it parses.
-  Questions can be added, moved and removed.
+  Questions can be added, moved and removed (the trash button asks first, and says what will be deleted and how
+  many rules on other questions go to the question). In the form view, clicking a question in the **Graph** (or
+  Enter on it) scrolls to its card.
 - Both views edit the same survey. The form reads the YAML when you switch to it and writes YAML back on every
   change, so the lint results, graph and preview follow either view. Switching to the form is blocked, with the
   parse error shown, while the YAML doesn't parse. Fields the form has no controls for (translations, validation,

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { diffDefinitions, getEdges, lintDefinition, SurveyDefinition, type LintIssue, type SurveyDefinitionInput, type SurveyDefinitionJSON } from 'survey-skipper';
 import { parseSurvey, stringifySurvey } from 'survey-skipper-yaml';
 import { ApiError, type Api } from './api';
@@ -77,6 +77,25 @@ export function Builder({ api, definitionId, storage = safeSession() }: BuilderP
   const [draft, setDraft] = useState<SurveyDefinitionInput | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
   const [switchError, setSwitchError] = useState<string | null>(null);
+  const formRef = useRef<HTMLDivElement>(null);
+
+  /** Scrolls the form to a question's card and puts the cursor in it. */
+  const selectQuestion = (index: number) => {
+    const card = formRef.current?.querySelector<HTMLElement>(`[data-question-index="${String(index)}"]`);
+    if (!card) {
+      return;
+    }
+    for (const other of formRef.current?.querySelectorAll('.question-card.selected') ?? []) {
+      other.classList.remove('selected');
+    }
+    card.classList.add('selected');
+    setTimeout(() => { card.classList.remove('selected'); }, 2000);
+    // jsdom has no scrollIntoView.
+    if (typeof card.scrollIntoView === 'function') {
+      card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+    card.querySelector<HTMLElement>('input, textarea, select')?.focus({ preventScroll: true });
+  };
 
   useEffect(() => {
     if (!definitionId) {
@@ -174,7 +193,9 @@ export function Builder({ api, definitionId, storage = safeSession() }: BuilderP
         </div>
         {switchError ? <p role="alert" className="issue error">{switchError}</p> : null}
         {mode === 'form' && draft ? (
-          <FormEditor value={draft} onChange={editForm} />
+          <div ref={formRef}>
+            <FormEditor value={draft} onChange={editForm} />
+          </div>
         ) : (
           <>
             <label htmlFor="source" className="visually-hidden">Survey (YAML)</label>
@@ -243,7 +264,7 @@ export function Builder({ api, definitionId, storage = safeSession() }: BuilderP
         {parsed.ok ? (
           tab === 'graph' ? (
             <div className="graph-wrap">
-              <Graph definition={parsed.definition} edges={edges} issues={parsed.issues} />
+              <Graph definition={parsed.definition} edges={edges} issues={parsed.issues} onSelect={mode === 'form' ? selectQuestion : undefined} />
             </div>
           ) : (
             <Preview key={source} definition={parsed.definition} />

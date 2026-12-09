@@ -4,7 +4,7 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import { parseSurvey } from 'survey-skipper-yaml';
 import { Api } from '../src/api';
 import { Builder, sourceFromForm, STARTER } from '../src/Builder';
-import { scalarFromText } from '../src/FormEditor';
+import { removalWarning, scalarFromText } from '../src/FormEditor';
 
 afterEach(() => {
   cleanup();
@@ -123,6 +123,7 @@ void test('questions can be added, moved and removed', () => {
   fireEvent.change(within(added).getByLabelText('Type'), { target: { value: 'text' } });
   fireEvent.click(screen.getByLabelText('Move Question 5 up'));
   fireEvent.click(screen.getByLabelText('Remove Question 3'));
+  fireEvent.click(screen.getByText('Remove question'));
 
   toYaml();
   const questions = parseSurvey(yaml()).questions ?? [];
@@ -178,4 +179,53 @@ void test('a form value the survey cannot hold blocks Save and the switch to YAM
   toYaml();
   assert.match(yaml(), /opensAt: 2027-01-01T09:00:00Z/);
   assert.equal(sourceFromForm({ opensAt: 'soon', questions: [] }).ok, false);
+});
+
+void test('question card actions have labels and titles, and removing asks first', () => {
+  render(<Builder api={api} storage={noStorage} />);
+  toForm();
+  const remove = screen.getByLabelText('Remove Question 2');
+  assert.equal(remove.getAttribute('title'), 'Remove question');
+  assert.equal(remove.textContent, '', 'a trash icon, not a word');
+  assert.ok(remove.querySelector('svg'));
+  assert.equal(screen.getByLabelText('Move Question 2 up').getAttribute('title'), 'Move up');
+  assert.equal(screen.getByLabelText('Move Question 2 down').getAttribute('title'), 'Move down');
+
+  // The commute question has 2 options and a rule; nothing else goes to it.
+  fireEvent.click(remove);
+  const dialog = screen.getByRole('alertdialog', { name: 'Remove Question 2?' });
+  assert.match(dialog.textContent, /2 answer options and 1 rule will be deleted/);
+  assert.equal(document.activeElement?.textContent, 'Cancel', 'focus starts on Cancel');
+  fireEvent.click(within(dialog).getByText('Cancel'));
+  assert.equal(screen.queryByRole('alertdialog'), null);
+  assert.ok(screen.getByRole('group', { name: 'Question 4' }), 'nothing removed');
+
+  // The wait question is a rule target, so removing it warns about that.
+  fireEvent.click(screen.getByLabelText('Remove Question 4'));
+  assert.match(screen.getByRole('alertdialog').textContent, /1 rule on other questions goes to it and will need a new target/);
+  fireEvent.click(screen.getByText('Remove question'));
+  assert.equal(screen.queryByRole('group', { name: 'Question 4' }), null);
+  assert.ok(screen.getByText(/nowhere|wait/, { selector: '.lint *' }), 'lint flags the dangling rule');
+});
+
+void test('the removal warning counts what goes and what points at it', () => {
+  assert.equal(removalWarning({ id: 'a' }, 0), 'Its text, 0 answer options and 0 rules will be deleted.');
+  assert.equal(
+    removalWarning({ id: 'a', answers: [{ value: 1 }], rules: [{ end: 'x' }, { end: 'y' }] }, 2),
+    'Its text, 1 answer option and 2 rules will be deleted. 2 rules on other questions go to it and will need a new target.',
+  );
+});
+
+void test('in form mode, clicking a question in the graph jumps to its card', () => {
+  const { container } = render(<Builder api={api} storage={noStorage} />);
+  assert.equal(container.querySelector('svg .node[role="button"]'), null, 'not clickable in YAML mode');
+  toForm();
+  const node = screen.getByRole('button', { name: 'Edit question parking' });
+  fireEvent.click(node);
+  const card = screen.getByRole('group', { name: 'Question 3' });
+  assert.ok(card.classList.contains('selected'));
+  assert.equal(document.activeElement, within(card).getByLabelText('Id'));
+
+  fireEvent.keyDown(screen.getByRole('button', { name: 'Edit question wait' }), { key: 'Enter' });
+  assert.equal(document.activeElement, within(screen.getByRole('group', { name: 'Question 4' })).getByLabelText('Id'));
 });
