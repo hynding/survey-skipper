@@ -118,3 +118,37 @@ main.embed { padding-top: 0.5rem; }
 .demo-banner p { margin: 0; flex: 1 1 18rem; color: var(--muted); font-size: 0.95rem; }
 .demo-banner strong { color: var(--accent); }
 .demo-banner button { font: inherit; padding: 0.4rem 0.9rem; border-radius: 0.5rem; border: 1px solid var(--accent); background: transparent; color: var(--accent); cursor: pointer; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.editor-head { display: flex; justify-content: space-between; align-items: center; gap: 1rem; margin-bottom: 0.75rem; }
+.editor-head .prompt { margin: 0; }
+.tabs.mode { margin: 0; }
+.form-editor { display: flex; flex-direction: column; gap: 1rem; }
+.form-editor .card { position: relative; border: 1px solid var(--line); background: var(--card); border-radius: 0.75rem; padding: 0.75rem 1rem 1rem; margin: 0; min-width: 0; }
+.form-editor legend { font-weight: 600; padding: 0 0.25rem; }
+.form-editor legend code { color: var(--muted); font-weight: 400; margin-left: 0.25rem; }
+.form-editor .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr)); gap: 0.5rem 0.75rem; }
+.form-editor .grid .wide { grid-column: 1 / -1; }
+.form-editor label { display: flex; flex-direction: column; gap: 0.2rem; font-size: 0.85rem; color: var(--muted); }
+.form-editor label.check { flex-direction: row; align-items: center; gap: 0.4rem; color: var(--fg); }
+.form-editor input:not([type='checkbox']), .form-editor select, .form-editor textarea { font: inherit; font-size: 0.9rem; padding: 0.4rem 0.5rem; border: 1px solid var(--line); border-radius: 0.4rem; background: var(--bg); color: var(--fg); min-width: 0; box-sizing: border-box; width: 100%; }
+.form-editor .narrow { width: 5rem; }
+.form-editor button { font: inherit; font-size: 0.85rem; padding: 0.3rem 0.7rem; border: 1px solid var(--line); border-radius: 0.4rem; background: transparent; color: var(--fg); cursor: pointer; }
+.form-editor button.add { align-self: flex-start; border-color: var(--accent); color: var(--accent); }
+.form-editor button.link { border: none; color: var(--accent); text-decoration: underline; padding: 0 0.25rem; }
+.form-editor .card-actions { position: absolute; top: 0.5rem; right: 0.75rem; display: flex; gap: 0.25rem; }
+.form-editor h4 { margin: 0.75rem 0 0.4rem; font-size: 0.85rem; font-weight: 600; }
+.form-editor table { width: 100%; border-collapse: collapse; }
+.form-editor th { text-align: left; font-size: 0.75rem; font-weight: 500; color: var(--muted); }
+.form-editor td { padding: 0.15rem 0.25rem 0.15rem 0; }
+.form-editor .row { display: flex; gap: 0.5rem; align-items: center; margin-top: 0.4rem; flex-wrap: wrap; }
+.form-editor .logic { margin-top: 0.75rem; border-top: 1px solid var(--line); padding-top: 0.5rem; }
+.form-editor .logic summary { cursor: pointer; font-weight: 600; font-size: 0.9rem; }
+.form-editor .rule { border-left: 3px solid var(--accent); padding: 0.25rem 0 0.25rem 0.75rem; margin: 0.5rem 0; }
+.form-editor .condition { display: flex; gap: 0.4rem; align-items: center; margin-top: 0.3rem; flex-wrap: wrap; }
+.form-editor .condition select { width: auto; }
+.form-editor .condition input { flex: 1; }
+.form-editor .condition.raw textarea { flex: 1; font-family: ui-monospace, Menlo, monospace; font-size: 0.8rem; }
+.form-editor .answer-var { font-family: ui-monospace, Menlo, monospace; font-size: 0.85rem; color: var(--muted); }
+.form-editor .optional-condition { margin: 0.4rem 0; }
+.editor .form-editor textarea { min-height: 0; resize: vertical; }
+@media (min-width: 60rem) { .builder .view { position: sticky; top: 1rem; align-self: start; max-height: calc(100vh - 2rem); overflow: auto; } }
