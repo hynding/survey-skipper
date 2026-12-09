@@ -241,3 +241,9 @@ Items are listed in the order they will be built. IDs continue the first round's
 - **Phase 10, integration:** R8, SV2, S4, M5.
 
 None of these needs a breaking change. Each item ships as its own PR and is merged once CI is green.
+
+## 7. Requests since the second round
+
+| ID | Feature | Where | Scope |
+| --- | --- | --- | --- |
+| UI4 | ✅ Built (`apps/web` 0.8). **Form editor in the builder.** A Form / YAML toggle: the form edits settings, questions, options, `showIf` / `skipIf` and branching rules on the same survey as the YAML view, and switching is blocked while either side has an error. | web | M |

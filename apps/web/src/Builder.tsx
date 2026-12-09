@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
-import { diffDefinitions, getEdges, lintDefinition, SurveyDefinition, type LintIssue, type SurveyDefinitionJSON } from 'survey-skipper';
+import { diffDefinitions, getEdges, lintDefinition, SurveyDefinition, type LintIssue, type SurveyDefinitionInput, type SurveyDefinitionJSON } from 'survey-skipper';
 import { parseSurvey, stringifySurvey } from 'survey-skipper-yaml';
 import { ApiError, type Api } from './api';
+import { FormEditor } from './FormEditor';
 import { Graph } from './Graph';
 import { Preview } from './Preview';
 import { Share } from './Share';
@@ -51,9 +52,19 @@ export interface BuilderProps {
   storage?: Pick<Storage, 'getItem' | 'setItem'> | undefined;
 }
 
+/** Turns a form edit into YAML, or explains why it can't be read yet. Exported for tests. */
+export function sourceFromForm(draft: SurveyDefinitionInput): { ok: true; source: string } | { ok: false; error: string } {
+  try {
+    return { ok: true, source: stringifySurvey(draft) };
+  } catch (error) {
+    return { ok: false, error: error instanceof Error ? error.message : String(error) };
+  }
+}
+
 /**
- * The survey builder: edit a definition in YAML (questions, JsonLogic rules, settings), with lint results, the
- * branching graph and a working preview updating as you type. Saving sends it to the server.
+ * The survey builder: edit a definition in YAML or in a form (questions, options, JsonLogic rules, settings), with
+ * lint results, the branching graph and a working preview updating as you type. Both views edit the same YAML
+ * source: the form parses it when opened and writes it back on every change. Saving sends it to the server.
  */
 export function Builder({ api, definitionId, storage = safeSession() }: BuilderProps) {
   const [source, setSource] = useState(definitionId ? '' : STARTER);
@@ -62,6 +73,10 @@ export function Builder({ api, definitionId, storage = safeSession() }: BuilderP
   const [apiKey, setApiKey] = useState(() => storage?.getItem('survey-skipper:api-key') ?? '');
   const [saved, setSaved] = useState<SurveyDefinitionJSON | null>(null);
   const [status, setStatus] = useState<{ kind: 'ok' | 'error'; text: string; id?: string } | null>(null);
+  const [mode, setMode] = useState<'yaml' | 'form'>('yaml');
+  const [draft, setDraft] = useState<SurveyDefinitionInput | null>(null);
+  const [formError, setFormError] = useState<string | null>(null);
+  const [switchError, setSwitchError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!definitionId) {
@@ -88,7 +103,44 @@ export function Builder({ api, definitionId, storage = safeSession() }: BuilderP
     };
   }, [api, definitionId]);
 
-  const parsed = useMemo(() => parseSource(source), [source]);
+  const parsed = useMemo<Parsed>(() => (mode === 'form' && formError !== null ? { ok: false, error: formError } : parseSource(source)), [mode, formError, source]);
+
+  const showForm = () => {
+    if (mode === 'form') {
+      return;
+    }
+    const current = parseSource(source);
+    if (!current.ok) {
+      setSwitchError(`Fix the YAML before switching to the form: ${current.error}`);
+      return;
+    }
+    setDraft(parseSurvey(source));
+    setFormError(null);
+    setSwitchError(null);
+    setMode('form');
+  };
+  const showYaml = () => {
+    if (mode === 'yaml') {
+      return;
+    }
+    if (formError !== null) {
+      setSwitchError(`Fix the form before switching to YAML: ${formError}`);
+      return;
+    }
+    setSwitchError(null);
+    setMode('yaml');
+  };
+  const editForm = (next: SurveyDefinitionInput) => {
+    setDraft(next);
+    setSwitchError(null);
+    const result = sourceFromForm(next);
+    if (result.ok) {
+      setSource(result.source);
+      setFormError(null);
+    } else {
+      setFormError(result.error);
+    }
+  };
   const edges = useMemo(() => (parsed.ok ? getEdges(parsed.definition) : []), [parsed]);
   const errors = parsed.ok ? parsed.issues.filter((i) => i.severity === 'error').length : 1;
   const changes = useMemo(() => (parsed.ok && saved ? diffDefinitions(saved, parsed.definition) : []), [parsed, saved]);
@@ -113,15 +165,30 @@ export function Builder({ api, definitionId, storage = safeSession() }: BuilderP
   return (
     <div className="builder">
       <section className="editor">
-        <label htmlFor="source" className="prompt">Survey (YAML)</label>
-        <textarea
-          id="source"
-          spellCheck={false}
-          value={source}
-          onChange={(e) => {
-            setSource(e.target.value);
-          }}
-        />
+        <div className="editor-head">
+          <span className="prompt">Survey</span>
+          <div role="tablist" aria-label="Editor" className="tabs mode">
+            <button type="button" role="tab" aria-selected={mode === 'form'} onClick={showForm}>Form</button>
+            <button type="button" role="tab" aria-selected={mode === 'yaml'} onClick={showYaml}>YAML</button>
+          </div>
+        </div>
+        {switchError ? <p role="alert" className="issue error">{switchError}</p> : null}
+        {mode === 'form' && draft ? (
+          <FormEditor value={draft} onChange={editForm} />
+        ) : (
+          <>
+            <label htmlFor="source" className="visually-hidden">Survey (YAML)</label>
+            <textarea
+              id="source"
+              spellCheck={false}
+              value={source}
+              onChange={(e) => {
+                setSource(e.target.value);
+                setSwitchError(null);
+              }}
+            />
+          </>
+        )}
         <div className="lint" aria-live="polite">
           {!parsed.ok ? (
             <p className="issue error">Can’t read this yet: {parsed.error}</p>
@@ -182,7 +249,7 @@ export function Builder({ api, definitionId, storage = safeSession() }: BuilderP
             <Preview key={source} definition={parsed.definition} />
           )
         ) : (
-          <p className="note">Fix the YAML to see the {tab}.</p>
+          <p className="note">Fix the {mode === 'form' ? 'form' : 'YAML'} to see the {tab}.</p>
         )}
       </section>
     </div>

@@ -15,6 +15,16 @@ React 19), not published to npm.
 ## Builder (`#/builder`, or `#/builder/<id>` to edit a saved survey)
 
 - Write the survey in YAML: questions, types, validation, translations and JsonLogic `rules`, `showIf` and `skipIf`.
+- Or switch to the **Form** view: survey settings (id, title, status, opening window, response cap, abandoned
+  answers), then a card per question with its id, type, text, section, required flag, answer options (value, label,
+  score, shuffle), matrix rows, `showIf` / `skipIf` and branching rules. Simple answer comparisons (`answer < 18`)
+  get an operator menu and a value box; any other condition is edited as JsonLogic JSON, applied once it parses.
+  Questions can be added, moved and removed.
+- Both views edit the same survey. The form reads the YAML when you switch to it and writes YAML back on every
+  change, so the lint results, graph and preview follow either view. Switching to the form is blocked, with the
+  parse error shown, while the YAML doesn't parse. Fields the form has no controls for (translations, validation,
+  variables, quotas, the answer map, `answersFrom`) are kept. The YAML the form writes is normalized, so comments
+  and formatting in hand-written YAML are not kept once you edit in the form.
 - Lint results update as you type. Save stays disabled while there are errors.
 - **Graph** tab: questions in order, fall-through arrows, and rule and answer-map arcs (dashed when conditional, with
   the condition in a tooltip). It also shows the endings, and outlines questions with lint problems.
@@ -89,7 +99,7 @@ Actions** in the repository.
 
 ## Code layout
 
-`src/App.tsx` parses the hash route, picks a screen and holds the `Embed` wrapper. One file per screen: `Home`, `Builder` (with `Graph` and
+`src/App.tsx` parses the hash route, picks a screen and holds the `Embed` wrapper. One file per screen: `Home`, `Builder` (with `FormEditor`, `Graph` and
 `Preview`), `Respondent`, `Results` and `Share`. `QuestionField` renders an input
 for each question type and is shared by the respondent app and the preview. `api.ts` is the typed client for the
 server. `demo.ts` and `samples.ts` are the demo mode.
