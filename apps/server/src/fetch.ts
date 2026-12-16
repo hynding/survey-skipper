@@ -463,7 +463,7 @@ export function view(sessionId: string, session: SurveySession): SessionView {
     return {
       ...input,
       answers: session.getOptions(q),
-      ...(q.rows === undefined ? {} : { rows: session.getRows(q).map((row) => ({ ...(Object.fromEntries(Object.entries(row)) as AnswerInput), text: session.getRowText(row, q) })) }),
+      ...(q.rows === undefined && q.rowsFrom === undefined ? {} : { rows: session.getRows(q).map((row) => ({ ...(Object.fromEntries(Object.entries(row)) as AnswerInput), text: session.getRowText(row, q) })) }),
       ...(Object.keys(scaleLabels).length > 0 ? { scaleLabels } : {}),
       displayText: session.getQuestionText(q),
     };

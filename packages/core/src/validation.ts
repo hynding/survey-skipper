@@ -15,6 +15,8 @@ export type ValidationCode =
   | 'maxSelected'
   | 'duplicate'
   | 'minRows'
+  | 'exclusive'
+  | 'sum'
   | 'custom';
 
 export interface ValidationError {
@@ -129,18 +131,118 @@ function checkMatrix(question: Question, value: MatrixValue, columns: Answer[], 
   if (unknownRows.length > 0) {
     return [error('option', `Not one of the rows: ${unknownRows.join(', ')}`)];
   }
-  const options = columns.filter((a) => !a.isCustom).map((a) => a.value);
-  const badColumns = Object.entries(value).filter(([, column]) => !options.some((o) => o === column));
-  if (badColumns.length > 0) {
-    return [error('option', `Not one of the columns: ${badColumns.map(([row, column]) => `${row}: ${String(column)}`).join(', ')}`)];
+  const options = columns.filter((a) => !a.isCustom);
+  const isOption = (v: unknown) => options.some((o) => o.value === v);
+  const kind = question.cell ?? 'radio';
+  const errors: ValidationError[] = [];
+  const answered: string[] = [];
+  const constantSum = kind === 'number' && options.length === 0;
+  for (const [row, cell] of Object.entries(value)) {
+    if (question.groups) {
+      if (!isMatrix(cell)) {
+        return [error('type', `Expected a choice on each scale for ${row}`)];
+      }
+      for (const [groupId, pick] of Object.entries(cell)) {
+        const group = question.groups.find((g) => g.id === groupId);
+        if (!group) {
+          return [error('option', `Not one of the scales: ${row}: ${groupId}`)];
+        }
+        if (Array.isArray(pick) || !group.answers.some((o) => !o.isCustom && o.value === pick)) {
+          errors.push(error('option', `Not one of the columns: ${row}: ${groupId}: ${String(pick)}`));
+        }
+      }
+      if (question.groups.every((g) => g.id in cell)) {
+        answered.push(row);
+      } else if (!question.required && Object.keys(cell).length > 0) {
+        answered.push(row);
+      }
+    } else if (constantSum) {
+      if (typeof cell !== 'number' || !Number.isFinite(cell)) {
+        return [error('type', `Expected a number for ${row}`)];
+      }
+      errors.push(...checkRules(question, cell).map((e) => ({ ...e, message: `${row}: ${e.message}` })));
+      answered.push(row);
+    } else if (kind === 'checkbox') {
+      if (!Array.isArray(cell)) {
+        return [error('type', `Expected a list of choices for ${row}`)];
+      }
+      errors.push(...checkPicks(question, row, cell, options));
+      if (cell.length > 0) {
+        answered.push(row);
+      }
+    } else if (kind === 'text' || kind === 'number') {
+      if (!isMatrix(cell)) {
+        return [error('type', `Expected a value for each column of ${row}`)];
+      }
+      for (const [column, v] of Object.entries(cell)) {
+        if (!options.some((o) => valueKey(o.value) === column)) {
+          return [error('option', `Not one of the columns: ${row}: ${column}`)];
+        }
+        if (kind === 'number' ? typeof v !== 'number' || !Number.isFinite(v) : typeof v !== 'string') {
+          return [error('type', kind === 'number' ? `Expected a number for ${row}: ${column}` : `Expected text for ${row}: ${column}`)];
+        }
+        errors.push(...checkRules(question, v).map((e) => ({ ...e, message: `${row}, ${column}: ${e.message}` })));
+      }
+      if (Object.values(cell).some((v) => v !== '')) {
+        answered.push(row);
+      }
+    } else {
+      if (Array.isArray(cell) || isMatrix(cell)) {
+        return [error('type', `Expected one choice for ${row}`)];
+      }
+      if (!isOption(cell)) {
+        errors.push(error('option', `Not one of the columns: ${row}: ${String(cell)}`));
+      }
+      answered.push(row);
+    }
   }
-  const missing = rows.filter((row) => !(row in value));
+  if (question.validation.uniqueColumns && kind !== 'checkbox' && !question.groups) {
+    const picks = Object.values(value).filter((v) => !options.some((o) => o.optOut && o.value === v));
+    if (new Set(picks.map((v) => valueKey(v as ScalarValue))).size !== picks.length) {
+      errors.push(error('duplicate', 'Each column can be picked in one row only'));
+    }
+  }
+  if (errors.length > 0) {
+    return errors;
+  }
+  const missing = rows.filter((row) => !answered.includes(row));
+  const target = question.validation.sum;
+  if (constantSum && target !== undefined && answered.length > 0) {
+    const total = Object.values(value).reduce<number>((n, v) => n + (typeof v === 'number' ? v : 0), 0);
+    if (Math.abs(total - target) > 1e-9) {
+      return [error('sum', `The numbers must add up to ${String(target)} (they add up to ${String(Math.round(total * 1000) / 1000)})`)];
+    }
+  }
   if (question.required && missing.length > 0) {
     return [error('required', `Answer every row (missing: ${missing.join(', ')})`)];
   }
   const minRows = Math.min(question.validation.minRows ?? 0, rows.length);
-  if (rows.length - missing.length < minRows) {
+  if (answered.length < minRows) {
     return [error('minRows', `Answer at least ${String(minRows)} ${minRows === 1 ? 'row' : 'rows'}`)];
+  }
+  return [];
+}
+
+/** Checks a list of picks (a multiple choice answer, or a checkbox grid row): known, once each, exclusive alone, count. */
+function checkPicks(question: Question, where: string | undefined, picks: ScalarValue[], options: Answer[]): ValidationError[] {
+  const prefix = where === undefined ? '' : `${where}: `;
+  const unknown = picks.filter((v) => !options.some((o) => o.value === v));
+  if (unknown.length > 0) {
+    return [error('option', `${prefix}Not one of the choices: ${unknown.map(String).join(', ')}`)];
+  }
+  if (new Set(picks).size !== picks.length) {
+    return [error('duplicate', `${prefix}Each choice can be picked only once`)];
+  }
+  const exclusive = options.find((o) => o.exclusive && picks.includes(o.value as ScalarValue));
+  if (exclusive && picks.length > 1) {
+    return [error('exclusive', `${prefix}“${exclusive.text ?? valueKey(exclusive.value)}” cannot be picked with other choices`)];
+  }
+  const rules = question.validation;
+  if (picks.length > 0 && rules.minSelected !== undefined && picks.length < rules.minSelected) {
+    return [error('minSelected', `${prefix}Choose at least ${String(rules.minSelected)}`)];
+  }
+  if (rules.maxSelected !== undefined && picks.length > rules.maxSelected) {
+    return [error('maxSelected', `${prefix}Choose at most ${String(rules.maxSelected)}`)];
   }
   return [];
 }
@@ -148,6 +250,13 @@ function checkMatrix(question: Question, value: MatrixValue, columns: Answer[], 
 function checkOptions(question: Question, answer: Answer, choices: Answer[]): ValidationError[] {
   if (question.type !== 'single' && question.type !== 'multi') {
     return [];
+  }
+  if (Array.isArray(answer.value) && answer.value.length > 1) {
+    const picked = answer.value;
+    const exclusive = choices.find((o) => o.exclusive && !o.isCustom && picked.includes(o.value as ScalarValue));
+    if (exclusive) {
+      return [error('exclusive', `“${exclusive.text ?? valueKey(exclusive.value)}” cannot be picked with other choices`)];
+    }
   }
   const options = choices.filter((a) => !a.isCustom).map((a) => a.value);
   const allowsCustom = choices.some((a) => a.isCustom);

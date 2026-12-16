@@ -1,9 +1,9 @@
 import { parse, stringify } from 'yaml';
 import {
+  Answer,
   SurveyDefinition,
   SurveySession,
   valueKey,
-  type Answer,
   type Question,
   type SurveyDefinitionInput,
 } from 'survey-skipper';
@@ -72,9 +72,12 @@ function questionDefinition(q: Question): Record<string, unknown> {
     answers: q.ownAnswers().length > 0 ? q.ownAnswers().map(answerDefinition) : undefined,
     answersFrom: q.answersFrom,
     rows: q.rows?.length ? q.rows.map(answerDefinition) : undefined,
+    rowsFrom: q.rowsFrom,
     randomize: q.randomize ? true : undefined,
     randomizeRows: q.randomizeRows ? true : undefined,
     layout: q.layout,
+    cell: q.cell,
+    groups: q.toJSON().groups?.map((g) => compact({ ...g, answers: g.answers?.length ? g.answers.map((a) => answerDefinition(Answer.from(a))) : undefined })),
     type: q.type,
     section: q.section,
     required: q.required ? true : undefined,
@@ -97,6 +100,10 @@ function answerDefinition(a: Answer): Record<string, unknown> {
     goTo: a.goTo,
     end: a.end,
     optOut: a.optOut ? true : undefined,
+    exclusive: a.exclusive ? true : undefined,
+    showIf: a.showIf,
+    weight: a.weight,
+    endText: a.endText,
   });
 }
 

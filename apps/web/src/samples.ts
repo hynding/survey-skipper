@@ -249,7 +249,7 @@ export const SAMPLE_SURVEYS: SurveyDefinitionInput[] = [
     id: 'flight',
     version: 1,
     title: 'How was your flight?',
-    description: 'Table questions: a 1 to 5 grid with a "No answer" column, a shared agreement scale, and a follow-up only for the parts rated low.',
+    description: 'Table questions: a 1 to 5 grid with a "No answer" column, a shared agreement scale, and a follow-up that asks only about the parts rated low.',
     cover: { illustration: 'balloon' },
     scales: {
       agree: { preset: 'agree-5' },
@@ -286,8 +286,10 @@ export const SAMPLE_SURVEYS: SurveyDefinitionInput[] = [
       {
         id: 'why',
         text: 'Sorry to hear that. What went wrong?',
-        showIf: { some: [[{ var: 'answers.rate.booking' }, { var: 'answers.rate.seat' }, { var: 'answers.rate.staff' }, { var: 'answers.rate.food' }, { var: 'answers.rate.arrival' }], { in: [{ var: '' }, [1, 2]] }] },
-        type: 'text',
+        type: 'matrix',
+        cell: 'text',
+        answers: [{ value: 'what', text: 'What happened?' }],
+        rowsFrom: { question: 'rate', include: 'all', where: { '<=': [{ var: 'value' }, 2] } },
       },
       {
         id: 'thanks',

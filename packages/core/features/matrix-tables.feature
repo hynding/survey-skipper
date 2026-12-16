@@ -25,7 +25,7 @@ Feature: Matrix and table questions
             "rows": [{ "value": "a" }, { "value": "b" }, { "value": "c" }, { "value": "d" }, { "value": "other", "fixed": true }] },
           { "id": "scored", "type": "matrix", "optOut": "N/A",
             "answers": [{ "value": 1, "score": 1 }, { "value": 2, "score": 2 }],
-            "rows": [{ "value": "x" }, { "value": "y" }] },
+            "rows": [{ "value": "x", "weight": 2 }, { "value": "y" }] },
           { "id": "why", "type": "text" }
         ]
       }
@@ -70,9 +70,9 @@ Feature: Matrix and table questions
     Then the row text of "food" on "rate" is "Repas"
     And the scale labels of "rate" in the session are {"startLabel": "Très mauvais", "endLabel": "Very good"}
 
-  Scenario: Matrix columns score per row, and opt-out columns score nothing
-    Then the score for "scored" answered {"x": 2, "y": 1} is 3
-    And the score for "scored" answered {"x": 2, "y": "na"} is 2
+  Scenario: Matrix columns score per row times the row's weight, and opt-out columns score nothing
+    Then the score for "scored" answered {"x": 2, "y": 1} is 5
+    And the score for "scored" answered {"x": 2, "y": "na"} is 4
 
   Scenario: Lint catches scale mistakes
     Then linting a question with scale "nope" reports "unknown-scale"

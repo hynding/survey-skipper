@@ -52,8 +52,8 @@ stringifySurvey(definition); // back to YAML; given a session, writes its defini
 - Every definition field round-trips: metadata, `variables`, `translations`, lifecycle (`status`, `opensAt`,
   `closesAt`, `maxResponses`), `cover`, `sections`, `quotas`, `mode`, `endings`, `scales`, `answerMap`, and on questions
   `type`, `validation`, `required`, `section`, `randomize`, `answersFrom`, `rows`, `scale`, `optOut`, `randomizeRows`,
-  `layout`, `media`, `showIf`, `skipIf` and `rules`, plus option `score`, `fixed`, `isCustom`, `optOut`, `media`,
-  `goTo` and `end`. Defaults are left out, so the output stays short, and options a `scale` makes are not written out.
+  `layout`, `cell`, `groups`, `rowsFrom`, `media`, `showIf`, `skipIf` and `rules`, plus option (and matrix row) `score`, `fixed`, `isCustom`, `optOut`,
+  `exclusive`, `showIf`, `weight`, `endText`, `media`, `goTo` and `end`. Defaults are left out, so the output stays short, and options a `scale` makes are not written out.
 - Quote the `"!"` operator, which YAML would read as a tag. Other operators can be left bare.
 - [`survey-skipper-server`](../../apps/server) accepts YAML definitions (`Content-Type: application/yaml`), and the
   [web builder](../../apps/web) edits surveys as YAML.

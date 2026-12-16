@@ -91,6 +91,17 @@ export function FormEditor({ value, onChange }: FormEditorProps) {
   const remove = (index: number) => {
     setQuestions(questions.filter((_, i) => i !== index), keys.filter((_, i) => i !== index));
   };
+  const insertAfter = (index: number, q: QuestionInput) => {
+    let id = String(q.id);
+    for (let n = 2; ids.some((other) => String(other) === id); n++) {
+      id = `${String(q.id)}_${String(n)}`;
+    }
+    const nextQ = [...questions];
+    const nextK = [...keys];
+    nextQ.splice(index + 1, 0, { ...q, id });
+    nextK.splice(index + 1, 0, counter.current++);
+    setQuestions(nextQ, nextK);
+  };
   const add = () => {
     let n = questions.length + 1;
     while (ids.some((id) => String(id) === `q${String(n)}`)) {
@@ -164,6 +175,8 @@ export function FormEditor({ value, onChange }: FormEditorProps) {
           onChange={(next) => { updateQuestion(i, next); }}
           scales={value.scales ?? {}}
           onScalesChange={(next) => { set('scales', Object.keys(next).length > 0 ? next : undefined); }}
+          before={questions.slice(0, i)}
+          onFollowUp={(followUp) => { insertAfter(i, followUp); }}
           onSaveScale={(scaleName, scale, next) => {
             onChange({ ...value, scales: { ...value.scales, [scaleName]: scale }, questions: questions.map((old, j) => (j === i ? next : old)) });
           }}
@@ -208,6 +221,10 @@ interface QuestionCardProps {
   scales: Record<string, Scale>;
   onScalesChange: (scales: Record<string, Scale>) => void;
   onSaveScale: (name: string, scale: Scale, q: QuestionInput) => void;
+  /** The questions before this one, which a matrix question can take rows from. */
+  before: QuestionInput[];
+  /** Adds a question right after this one. */
+  onFollowUp: (q: QuestionInput) => void;
   onMove: (by: -1 | 1) => void;
   onRemove: () => void;
 }
@@ -232,7 +249,7 @@ function TrashIcon() {
   );
 }
 
-function QuestionCard({ index, count, question: q, ids, inbound, onChange, scales, onScalesChange, onSaveScale, onMove, onRemove }: QuestionCardProps) {
+function QuestionCard({ index, count, question: q, ids, inbound, onChange, scales, onScalesChange, onSaveScale, before, onFollowUp, onMove, onRemove }: QuestionCardProps) {
   const [confirming, setConfirming] = useState(false);
   const name = `Question ${String(index + 1)}`;
   const set = <K extends keyof QuestionInput>(key: K, v: QuestionInput[K] | undefined) => {
@@ -294,7 +311,17 @@ function QuestionCard({ index, count, question: q, ids, inbound, onChange, scale
       </div>
 
       {type === 'matrix' ? (
-        <MatrixEditor name={name} question={q} onChange={onChange} scales={scales} onScalesChange={onScalesChange} onSaveScale={onSaveScale} />
+        <MatrixEditor
+          name={name}
+          question={q}
+          onChange={onChange}
+          scales={scales}
+          onScalesChange={onScalesChange}
+          onSaveScale={onSaveScale}
+          before={before}
+          ids={ids.filter((id) => id !== q.id)}
+          onFollowUp={onFollowUp}
+        />
       ) : CHOICE_TYPES.has(type) || answers.length > 0 ? (
         <OptionList
           title="Answer options"
@@ -600,7 +627,7 @@ export function ConditionEditor({ label, value, onChange }: ConditionEditorProps
   );
 }
 
-function OptionalCondition({ label, value, onChange }: { label: string; value: Condition | undefined; onChange: (c: Condition | undefined) => void }) {
+export function OptionalCondition({ label, value, onChange }: { label: string; value: Condition | undefined; onChange: (c: Condition | undefined) => void }) {
   return (
     <div className="optional-condition">
       <label className="check">

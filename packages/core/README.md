@@ -76,9 +76,10 @@ Every field is optional except a question's `id`. Each is covered in the section
 | --- | --- |
 | `id`, `text` | Identity and text, which can include `{{...}}` placeholders. |
 | `type`, `required`, `validation` | Expected answer and checks. |
-| `answers`, `rows` | Answer options (`value`, plus optional `text`, `score`, `fixed`, `isCustom` for a free-text "Other" option, `optOut` for a "No answer" choice, `media`, and `goTo` / `end` to route on that choice), and matrix rows. |
+| `answers`, `rows` | Answer options (`value`, plus optional `text`, `score`, `fixed`, `isCustom` for a free-text "Other" option, `optOut` for a "No answer" choice, `exclusive` for a "None" that clears the rest, `media`, and `goTo` / `end` to route on that choice), and matrix rows (which may also have `showIf`, `weight` and `endText`). |
 | `scale`, `optOut` | Answer options (matrix columns) as a scale instead of a list: a preset, numbers `from`..`to`, or the name of one of the definition's `scales`, with `startLabel` / `midLabel` / `endLabel`. `optOut: "No answer"` adds an opt-out column. See Matrix and table questions. |
 | `randomizeRows`, `layout` | Matrix questions: shuffle the rows; how apps lay them out (`auto`, `table`, `cards`, `one-at-a-time`). |
+| `cell`, `groups`, `rowsFrom` | Matrix questions: what each cell holds (`radio`, `checkbox`, `select`, `text`, `number`), side-by-side scales, and rows carried from an earlier question. |
 | `media` | Images, video or audio shown with the question. |
 | `answersFrom` | Carry options forward from an earlier question. |
 | `randomize` | Shuffle the answer options. |
@@ -131,7 +132,7 @@ Give a question a `type` to say what answer it expects, mark it `required`, and 
 | `date` | `YYYY-MM-DD` | `min`, `max` as dates |
 | `boolean` | `true` or `false` | |
 | `ranking` | The answer options as a list, most preferred first, each once | `maxSelected` to rank only the top few |
-| `matrix` | `{ [row]: column }`: one answer option (column) for each of the question's `rows` | `required` means every row; `minRows` asks for at least that many |
+| `matrix` | `{ [row]: column }`: one answer option (column) for each of the question's `rows`. Checkbox cells hold a list, and text, number and side-by-side cells an object per row (see below) | `required` means every row; `minRows` asks for at least that many; `uniqueColumns`; `sum` |
 
 ```ts
 const result = session.answer({ value: 130 }); // the current question is { type: 'number', validation: { max: 120 } }
@@ -143,7 +144,7 @@ result; // => { ok: false, errors: [{ code: 'max', message: 'Must be at most 120
 - `session.validate(question?)` checks the stored answer, which reports `required` for a missing one.
 - `validateAnswer(question, answer)` is the same check as a standalone function.
 - Error codes: `required`, `type`, `option`, `min`, `max`, `minLength`, `maxLength`, `pattern`, `minSelected`,
-  `maxSelected`, `duplicate`, `minRows`. Messages are plain English defaults; map codes to your own text as needed.
+  `maxSelected`, `duplicate`, `minRows`, `exclusive`, `sum`. Messages are plain English defaults; map codes to your own text as needed.
 - Answers keep their types: booleans stay `true`/`false` (2.x and 3.0 stored them as `1`/`0`), and multiple-choice
   answers are lists, which rules can test with `{ "in": ["dog", { "var": "answer" }] }`. In the answer map, a list
   answer's key is its values joined with `,`.
@@ -183,6 +184,34 @@ question has no `answers` of its own, and `toJSON()` / YAML leave those columns 
   `session.getScaleLabels(q)` their text in the session's locale (`translations.<locale>.rows` and `.scale`).
 - `question.ownAnswers()` is the written-out options without the ones a scale made; `scaleAnswers(scale)` gives a
   scale's options. Lint reports `unknown-scale` (a missing named scale or preset) and `scale-shape`.
+
+**Kinds of cell.** `cell` sets what each row-and-column cell holds, and so the answer's shape:
+
+| Setting | Answer | Example |
+| --- | --- | --- |
+| `radio` (default) or `select` | `{ food: 4 }` | a rating grid; `select` shows a menu per row, for long scales |
+| `checkbox` | `{ food: ['taste', 'price'] }` | several columns per row; `minSelected` / `maxSelected` apply per row, and a column with `exclusive: true` must be picked alone |
+| `text` / `number` | `{ food: { why: 'Cold' } }` | a box per row and column; with one column, `{ food: 'Cold' }`. `min`, `max`, `pattern` etc. apply to each box |
+| `number` with no columns and `validation.sum` | `{ price: 60, speed: 40 }` | a constant sum: the rows must add up to `sum` (error `sum`) |
+| `groups` | `{ search: { importance: 5, satisfaction: 2 } }` | side-by-side scales, each `{ id, text, scale or answers, optOut }` |
+
+- `validation.uniqueColumns: true` lets each column be picked in one row only (a ranking grid); the error is
+  `duplicate`. Opt-out columns are exempt.
+- **Rows:** a row can have `showIf` (a condition, like a question's), `weight` (multiplies its score) and `endText` (the
+  right-hand label of a bipolar row, such as Slow ... Fast).
+- **Rows from an earlier question:** `rowsFrom: { question, include, where }` takes rows from a choice question's
+  options or from another matrix's rows. `include` is `selected` (the default: picked options, or answered rows),
+  `unselected` or `all`; `where` is a condition on each source row, reading `value` (its answer) and `row`. A question
+  with no rows to ask is routed past. `answersFrom` takes the same `where`.
+- **Conditions on rows:** rules and conditions see `rows.<id>` as a list of `{ row, value }`, so the standard
+  JsonLogic `some`, `all` and `none` test them: `{ "some": [{ "var": "rows.flight" }, { "<=": [{ "var": "value" }, 2] }] }`
+  is "any row rated 2 or lower".
+- **Results:** `aggregate()` adds `rows` to a matrix question's stats: per row, `answered`, the column
+  `distribution`, `optOut`, and for numeric scales `mean`, `median`, `topBox` and `bottomBox` (the share in the top or
+  bottom two columns). `toCSV()` gives checkbox rows one `<id>:<row>` column of `;`-joined values, and text, number and
+  side-by-side cells one `<id>:<row>:<column>` column each.
+- Lint checks `rowsFrom` and `answersFrom` references and `where` conditions, row `showIf`, `rows.<id>` references
+  and group scales.
 
 ### Pages, piped text and events
 

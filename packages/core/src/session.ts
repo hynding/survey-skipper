@@ -1,6 +1,6 @@
-import { Answer, valueKey, type AnswerInput, type AnswerValue } from './answer.js';
+import { Answer, isMatrix, valueKey, type AnswerInput, type AnswerValue } from './answer.js';
 import { SCHEMA_VERSION, SurveyDefinition, type SurveyDefinitionInput } from './definition.js';
-import type { Question, QuestionId } from './question.js';
+import type { AnswersFrom, Question, QuestionId } from './question.js';
 import type { MediaItem } from './media.js';
 import { compute, evaluate, type RuleData } from './rules.js';
 import { OVER_QUOTA, type Quota } from './quotas.js';
@@ -257,10 +257,16 @@ export class SurveySession {
    */
   getRows(question?: Question | null): Answer[] {
     const q = question ?? this.getQuestion();
-    if (!q?.rows) {
+    return q ? this.rowsOf(q, new Set<string>()) : [];
+  }
+
+  private rowsOf(q: Question, seen: Set<string>): Answer[] {
+    if (!q.rows && !q.rowsFrom) {
       return [];
     }
-    const all = [...q.rows];
+    const own = q.rows ?? [];
+    const visible = own.some((r) => r.showIf !== undefined) ? own.filter((r) => evaluate(r.showIf, this.getRuleData(q))) : own;
+    const all = [...(q.rowsFrom ? this.carry(q, q.rowsFrom, seen) : []), ...visible];
     if (!q.randomizeRows) {
       return all;
     }
@@ -296,23 +302,43 @@ export class SurveySession {
 
   /** The options `q` carries forward from an earlier question (`answersFrom`), in that question's order. */
   private carriedOptions(q: Question, seen = new Set<string>()): Answer[] {
-    const from = q.answersFrom;
-    if (!from || seen.has(String(q.id))) {
+    return q.answersFrom ? this.carry(q, q.answersFrom, seen) : [];
+  }
+
+  /**
+   * What `q` carries forward from the question `from` names: that question's options (for a choice question) or rows
+   * (for a matrix), picked by `include` and `where`.
+   */
+  private carry(q: Question, from: AnswersFrom, seen: Set<string>): Answer[] {
+    const key = String(q.id);
+    if (seen.has(key)) {
       return [];
     }
-    seen.add(String(q.id));
+    seen.add(key);
     const source = this.definition.getQuestionById(from.question);
     if (!source) {
       return [];
     }
-    const sourceOptions = [...this.carriedOptions(source, seen), ...source.answers].filter((a) => !a.isCustom);
     const include = from.include ?? 'selected';
-    if (include === 'all') {
-      return sourceOptions;
-    }
     const answer = this.answers[String(source.id)];
+    const data = from.where === undefined ? undefined : this.getRuleData(q);
+    const matches = (value: unknown, row?: string) =>
+      data === undefined || evaluate(from.where, { ...data, value, ...(row === undefined ? {} : { row }) } as RuleData);
+    if (source.type === 'matrix') {
+      const cells = answer?.isValid() && isMatrix(answer.value) ? answer.value : {};
+      return this.rowsOf(source, seen).filter((r) => {
+        const row = valueKey(r.value);
+        const cell = cells[row];
+        const answered = cell !== undefined && !(Array.isArray(cell) && cell.length === 0);
+        const included = include === 'all' || answered === (include === 'selected');
+        return included && matches(cell ?? null, row);
+      });
+    }
+    const sourceOptions = [...this.carriedOptions(source, seen), ...source.answers].filter((a) => !a.isCustom);
     const picked = answer?.isValid() ? (Array.isArray(answer.value) ? answer.value : [answer.value]).map(String) : [];
-    return sourceOptions.filter((a) => picked.includes(valueKey(a.value)) === (include === 'selected'));
+    return sourceOptions.filter(
+      (a) => (include === 'all' || picked.includes(valueKey(a.value)) === (include === 'selected')) && matches(a.value ?? null),
+    );
   }
 
   /** The survey title in the session's locale. */
@@ -425,6 +451,12 @@ export class SurveySession {
     }
     const own = question ? answers[String(question.id)] : undefined;
     const score = scoreAnswers(this.definition, this.answers);
+    const rows: Record<string, { row: string; value: unknown }[]> = {};
+    for (const [id, value] of Object.entries(answers)) {
+      if (isMatrix(value)) {
+        rows[id] = Object.entries(value).map(([row, cell]) => ({ row, value: cell }));
+      }
+    }
     const data: RuleData = {
       answers,
       context: this.context,
@@ -433,6 +465,7 @@ export class SurveySession {
       score: score.total,
       scores: score.sections,
       skipped: this.getSkipped().map(String),
+      rows,
     };
     for (const [name, expression] of Object.entries(this.definition.variables)) {
       data.vars[name] = compute(expression, data);
@@ -455,10 +488,14 @@ export class SurveySession {
 
   /**
    * Whether `question` would be asked: its `showIf` holds (or is unset) and its `skipIf` does not hold (or is unset).
-   * A question with `answersFrom` is also routed past when no options carry forward.
+   * A question with `answersFrom` is also routed past when no options carry forward, and one with `rowsFrom` when it
+   * has no rows to show.
    */
   isShown(question: Question): boolean {
     if (question.answersFrom && this.carriedOptions(question).length === 0) {
+      return false;
+    }
+    if (question.rowsFrom && this.getRows(question).length === 0) {
       return false;
     }
     const data = this.getRuleData(question);

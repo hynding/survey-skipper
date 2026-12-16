@@ -144,3 +144,152 @@ void test('a rating question shows its scale labels', () => {
   assert.ok(screen.getByText('Awful'));
   assert.ok(screen.getByText('Superb'));
 });
+
+void test('a checkbox grid picks several columns per row, and an exclusive column clears the others', () => {
+  let value: AnswerValue | undefined;
+  const question = {
+    id: 'use',
+    type: 'matrix',
+    cell: 'checkbox' as const,
+    displayText: 'Where do you use these?',
+    rows: [{ value: 'email', text: 'Email' }],
+    answers: [{ value: 'phone', text: 'Phone' }, { value: 'laptop', text: 'Laptop' }, { value: 'none', text: 'None', exclusive: true }],
+  };
+  const { rerender } = render(<QuestionField question={question} value={value} onChange={(v) => { value = v; }} />);
+  const again = () => { rerender(<QuestionField question={question} value={value} onChange={(v) => { value = v; }} />); };
+  fireEvent.click(screen.getByLabelText('Email: Phone'));
+  again();
+  fireEvent.click(screen.getByLabelText('Email: Laptop'));
+  assert.deepEqual(value, { email: ['phone', 'laptop'] });
+  again();
+  fireEvent.click(screen.getByLabelText('Email: None'));
+  assert.deepEqual(value, { email: ['none'] });
+  again();
+  fireEvent.click(screen.getByLabelText('Email: Phone'));
+  assert.deepEqual(value, { email: ['phone'] });
+});
+
+void test('a dropdown grid has a menu per row', () => {
+  let value: AnswerValue | undefined;
+  render(
+    <QuestionField
+      question={{ ...flight, cell: 'select' as const }}
+      value={value}
+      onChange={(v) => { value = v; }}
+    />,
+  );
+  fireEvent.change(screen.getByLabelText('Food'), { target: { value: '4' } });
+  assert.deepEqual(value, { food: 5 });
+  assert.equal(screen.getAllByRole('option', { name: '1, Very bad' }).length, 2);
+});
+
+void test('a multiple choice "None" option clears the others', () => {
+  let value: AnswerValue | undefined = ['wifi'];
+  render(
+    <QuestionField
+      question={{ id: 'x', type: 'multi', displayText: 'Extras', answers: [{ value: 'wifi' }, { value: 'nothing', text: 'Nothing', exclusive: true }] }}
+      value={value}
+      onChange={(v) => { value = v; }}
+    />,
+  );
+  fireEvent.click(screen.getByLabelText('Nothing'));
+  assert.deepEqual(value, ['nothing']);
+});
+
+void test('a text grid has a box per row and column, and leaves empty boxes out', () => {
+  let value: AnswerValue | undefined;
+  const question = {
+    id: 'why',
+    type: 'matrix',
+    cell: 'text' as const,
+    displayText: 'What went wrong?',
+    rows: [{ value: 'food', text: 'Food' }, { value: 'seat', text: 'Seat comfort' }],
+    answers: [{ value: 'what', text: 'What happened?' }],
+  };
+  const { rerender } = render(<QuestionField question={question} value={value} onChange={(v) => { value = v; }} />);
+  fireEvent.change(screen.getByLabelText('Food: What happened?'), { target: { value: 'Cold' } });
+  assert.deepEqual(value, { food: { what: 'Cold' } });
+  rerender(<QuestionField question={question} value={value} onChange={(v) => { value = v; }} />);
+  fireEvent.change(screen.getByLabelText('Food: What happened?'), { target: { value: '' } });
+  assert.equal(value, undefined);
+});
+
+void test('a number grid stores numbers', () => {
+  let value: AnswerValue | undefined;
+  render(
+    <QuestionField
+      question={{ id: 'hours', type: 'matrix', cell: 'number' as const, displayText: 'Hours a day', rows: [{ value: 'phone', text: 'Phone' }], answers: [{ value: 'weekday', text: 'Weekday' }, { value: 'weekend', text: 'Weekend' }] }}
+      value={value}
+      onChange={(v) => { value = v; }}
+    />,
+  );
+  fireEvent.change(screen.getByLabelText('Phone: Weekend'), { target: { value: '3.5' } });
+  assert.deepEqual(value, { phone: { weekend: 3.5 } });
+});
+
+void test('side-by-side scales answer each scale per row', () => {
+  let value: AnswerValue | undefined;
+  const question = {
+    id: 'pair',
+    type: 'matrix',
+    displayText: 'Rate each feature',
+    rows: [{ value: 'search', text: 'Search' }],
+    groups: [
+      { id: 'importance', text: 'Importance', answers: [{ value: 1, text: 'Low' }, { value: 2, text: 'High' }] },
+      { id: 'satisfaction', text: 'Satisfaction', answers: [{ value: 1, text: 'Low' }, { value: 2, text: 'High' }] },
+    ],
+  };
+  const { rerender } = render(<QuestionField question={question} value={value} onChange={(v) => { value = v; }} />);
+  fireEvent.click(screen.getByLabelText('Search, Importance: High'));
+  assert.deepEqual(value, { search: { importance: 2 } });
+  rerender(<QuestionField question={question} value={value} onChange={(v) => { value = v; }} />);
+  fireEvent.click(screen.getByLabelText('Search, Satisfaction: Low'));
+  assert.deepEqual(value, { search: { importance: 2, satisfaction: 1 } });
+});
+
+void test('a constant sum shows a running total against the target', () => {
+  let value: AnswerValue | undefined;
+  const question = {
+    id: 'budget',
+    type: 'matrix',
+    displayText: 'Split 100 points',
+    cell: 'number' as const,
+    validation: { sum: 100 },
+    rows: [{ value: 'price', text: 'Price' }, { value: 'speed', text: 'Speed' }],
+  };
+  const { rerender } = render(<QuestionField question={question} value={value} onChange={(v) => { value = v; }} />);
+  fireEvent.change(screen.getByLabelText('Price'), { target: { value: '60' } });
+  assert.deepEqual(value, { price: 60 });
+  rerender(<QuestionField question={question} value={value} onChange={(v) => { value = v; }} />);
+  assert.ok(screen.getByText('Total 60 of 100 (40 left)'));
+  fireEvent.change(screen.getByLabelText('Speed'), { target: { value: '40' } });
+  rerender(<QuestionField question={question} value={value} onChange={(v) => { value = v; }} />);
+  assert.ok(screen.getByText('Total 100 of 100'));
+});
+
+void test('with each column only once, picking a column clears it from the other rows', () => {
+  let value: AnswerValue | undefined = { a: 1 };
+  const question = {
+    id: 'order',
+    type: 'matrix',
+    displayText: 'Rank',
+    validation: { uniqueColumns: true },
+    rows: [{ value: 'a', text: 'A' }, { value: 'b', text: 'B' }],
+    answers: [{ value: 1, text: 'First' }, { value: 2, text: 'Second' }],
+  };
+  render(<QuestionField question={question} value={value} onChange={(v) => { value = v; }} />);
+  fireEvent.click(screen.getByLabelText('B: First'));
+  assert.deepEqual(value, { b: 1 });
+});
+
+void test('a row with a right-hand label reads as a bipolar pair', () => {
+  render(
+    <QuestionField
+      question={{ id: 'feel', type: 'matrix', displayText: 'The app is', rows: [{ value: 'speed', text: 'Slow', endText: 'Fast' }], answers: [{ value: 1, text: '1' }, { value: 2, text: '2' }] }}
+      value={undefined}
+      onChange={() => undefined}
+    />,
+  );
+  assert.ok(screen.getByText('Fast'));
+  assert.ok(screen.getByLabelText('Slow to Fast: 1'));
+});

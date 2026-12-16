@@ -43,6 +43,12 @@ export interface RuleData {
   scores?: Record<string, number>;
   /** Ids of questions routed past without being asked on the current route, for the `skipped` operator. */
   skipped?: string[];
+  /**
+   * Matrix answers as lists of `{ row, value }`, keyed by question id, for JsonLogic's `some`, `all`, `none` and
+   * `filter`: `{ "some": [{ "var": "rows.flight" }, { "<=": [{ "var": "value" }, 2] }] }` holds when any row of
+   * `flight` was rated 2 or less.
+   */
+  rows?: Record<string, { row: string; value: unknown }[]>;
 }
 
 jsonLogic.add_operation('matches', (value: unknown, pattern: unknown): boolean => {

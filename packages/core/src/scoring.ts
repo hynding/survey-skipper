@@ -1,4 +1,4 @@
-import { isMatrix, valueKey, type Answer, type AnswerInput } from './answer.js';
+import { isMatrix, matrixEntries, valueKey, type Answer, type AnswerInput, type ScalarValue } from './answer.js';
 import type { SurveyDefinition } from './definition.js';
 
 /** A respondent's score: the total, and the part from each section. */
@@ -10,7 +10,7 @@ export interface Score {
 
 /**
  * Adds up the `score` of the options picked in `answers`: one option for single answers, every picked option for
- * list answers, and the column picked in each row for matrix answers. Answers that match no option score their
+ * list answers, and the column picked in each row for matrix answers (times the row's `weight`). Answers that match no option score their
  * question's custom option, if it has a score. Opt-out options (`optOut`) score nothing.
  */
 export function scoreAnswers(
@@ -24,15 +24,23 @@ export function scoreAnswers(
     if (value === undefined || value === null || value === '') {
       continue;
     }
-    const scored = question.answers.filter((a) => a.score !== undefined && !a.optOut);
-    if (scored.length === 0) {
+    const scoredIn = (options: Answer[]) => options.filter((a) => a.score !== undefined && !a.optOut);
+    const scored = scoredIn(question.answers);
+    const groupScored = new Map((question.groups ?? []).map((g) => [g.id, scoredIn(g.answers)]));
+    if (scored.length === 0 && ![...groupScored.values()].some((list) => list.length > 0)) {
       continue;
     }
     let points = 0;
-    const items = isMatrix(value) ? Object.values(value) : Array.isArray(value) ? value : [value];
-    for (const item of items) {
-      const option = scored.find((a) => !a.isCustom && valueKey(a.value) === String(item)) ?? scored.find((a) => a.isCustom);
-      points += option?.score ?? 0;
+    const weightOf = (path: string) => question.rows?.find((r) => valueKey(r.value) === path.split('.')[0])?.weight ?? 1;
+    const items: [ScalarValue, number, Answer[]][] = isMatrix(value)
+      ? matrixEntries(value).flatMap(([path, cell]) => {
+          const options = groupScored.get(path.split('.').slice(1).join('.')) ?? scored;
+          return (Array.isArray(cell) ? cell : [cell]).map((c): [ScalarValue, number, Answer[]] => [c, weightOf(path), options]);
+        })
+      : (Array.isArray(value) ? value : [value]).map((v): [ScalarValue, number, Answer[]] => [v, 1, scored]);
+    for (const [item, weight, options] of items) {
+      const option = options.find((a) => !a.isCustom && valueKey(a.value) === String(item)) ?? options.find((a) => a.isCustom);
+      points += (option?.score ?? 0) * weight;
     }
     result.total += points;
     if (question.section !== undefined) {

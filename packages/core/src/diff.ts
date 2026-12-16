@@ -37,6 +37,7 @@ const SURVEY_FIELDS = [
   'answerMap',
   'mode',
   'endings',
+  'scales',
 ] as const;
 
 const QUESTION_FIELDS = [
@@ -51,11 +52,18 @@ const QUESTION_FIELDS = [
   'randomize',
   'answersFrom',
   'rows',
+  'rowsFrom',
+  'scale',
+  'optOut',
+  'randomizeRows',
+  'layout',
+  'cell',
+  'groups',
   'translations',
   'media',
 ] as const;
 
-const OPTION_FIELDS = ['text', 'isCustom', 'fixed', 'score', 'media', 'goTo', 'end'] as const;
+const OPTION_FIELDS = ['text', 'isCustom', 'fixed', 'score', 'media', 'goTo', 'end', 'optOut', 'exclusive', 'showIf', 'weight', 'endText'] as const;
 
 /**
  * Lists what changed from definition `a` to definition `b`: survey settings, questions added, removed, moved or

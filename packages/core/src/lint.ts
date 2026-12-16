@@ -88,8 +88,14 @@ export function lintDefinition(definition: SurveyDefinition): LintIssue[] {
         issues.push({ severity: 'error', code: 'unknown-validator', message: `"${String(q.id)}" uses unregistered validator "${entry.name}"`, questionId: q.id });
       }
     }
-    if (q.answersFrom && !ids.has(String(q.answersFrom.question))) {
-      issues.push({ severity: 'warning', code: 'unknown-reference', message: `"${String(q.id)}" carries options from unknown question "${String(q.answersFrom.question)}"`, questionId: q.id });
+    for (const [field, from] of [['options', q.answersFrom], ['rows', q.rowsFrom]] as const) {
+      if (from && !ids.has(String(from.question))) {
+        issues.push({ severity: 'warning', code: 'unknown-reference', message: `"${String(q.id)}" carries ${field} from unknown question "${String(from.question)}"`, questionId: q.id });
+      }
+      checkCondition(from?.where, ids, `The ${field} filter on "${String(q.id)}"`, q.id, issues);
+    }
+    for (const row of q.rows ?? []) {
+      checkCondition(row.showIf, ids, `showIf on row "${valueKey(row.value)}" of "${String(q.id)}"`, q.id, issues);
     }
     q.answers.forEach((option) => {
       const where = `Option "${valueKey(option.value)}" on "${String(q.id)}"`;
@@ -105,10 +111,11 @@ export function lintDefinition(definition: SurveyDefinition): LintIssue[] {
     });
     checkMedia(q.media, `"${String(q.id)}"`, q.id, issues);
     checkScale(definition, q, issues);
-    if (q.type === 'matrix' && (q.rows ?? []).length === 0) {
+    if (q.type === 'matrix' && (q.rows ?? []).length === 0 && !q.rowsFrom) {
       issues.push({ severity: 'warning', code: 'missing-options', message: `"${String(q.id)}" is a matrix question with no rows`, questionId: q.id });
     }
-    if ((q.type === 'single' || q.type === 'multi' || q.type === 'ranking' || q.type === 'matrix') && q.answers.length === 0 && !q.answersFrom) {
+    const noColumnsNeeded = q.type === 'matrix' && (q.groups !== undefined || q.cell === 'number');
+    if ((q.type === 'single' || q.type === 'multi' || q.type === 'ranking' || q.type === 'matrix') && q.answers.length === 0 && !q.answersFrom && !noColumnsNeeded) {
       issues.push({ severity: 'warning', code: 'missing-options', message: `"${String(q.id)}" is a ${q.type} choice question with no answer options`, questionId: q.id });
     }
   }
@@ -210,8 +217,9 @@ function checkCondition(
   walk(condition, (operator, args) => {
     if (operator === 'var') {
       const path = Array.isArray(args) ? (args[0] as unknown) : args;
-      if (typeof path === 'string' && path.startsWith('answers.')) {
-        const id = path.slice('answers.'.length);
+      const prefix = typeof path === 'string' ? ['answers.', 'rows.'].find((p) => path.startsWith(p)) : undefined;
+      if (typeof path === 'string' && prefix !== undefined) {
+        const id = path.slice(prefix.length);
         // `answers.grid.food` reads row `food` of matrix question `grid`; ids may contain dots themselves.
         const parts = id.split('.');
         if (!parts.some((_, n) => ids.has(parts.slice(0, n + 1).join('.')))) {
@@ -280,6 +288,14 @@ function checkScale(definition: SurveyDefinition, q: Question, issues: LintIssue
     } catch (e) {
       const preset: unknown = scale.preset;
       issues.push({ severity: 'error', code: preset !== undefined && !isScalePreset(preset) ? 'unknown-scale' : 'scale-shape', message: `${where}: ${(e as Error).message}`, questionId: q.id });
+    }
+  }
+  for (const group of q.groups ?? []) {
+    if (typeof group.scale === 'string' && definition.scales[group.scale] === undefined) {
+      issues.push({ severity: 'error', code: 'unknown-scale', message: `Scale group "${group.id}" on ${where} uses scale "${group.scale}", which is not in the survey's scales`, questionId: q.id });
+    }
+    if (group.answers.length === 0) {
+      issues.push({ severity: 'warning', code: 'missing-options', message: `Scale group "${group.id}" on ${where} has no columns`, questionId: q.id });
     }
   }
   for (const option of q.answers) {
