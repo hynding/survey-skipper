@@ -127,3 +127,11 @@ void test('story mode, media, choice routes and endings survive a round-trip', (
   assert.deepEqual(JSON.parse(JSON.stringify(json)), JSON.parse(JSON.stringify(new SurveyDefinition(input).toJSON())));
   assert.equal(json.questions[0]?.answers?.[0]?.goTo, 'gold');
 });
+
+void test('a cover survives a YAML round trip', () => {
+  for (const cover of [{ illustration: 'rocket' }, { src: 'https://example.com/beach.jpg', alt: 'A sunny beach' }]) {
+    const written = stringifySurvey(new SurveyDefinition({ title: 'Trip', cover, questions: [{ id: 'where' }] }));
+    assert.match(written, /^cover:/m);
+    assert.deepEqual(loadSurvey(written).cover, cover);
+  }
+});

@@ -6,7 +6,7 @@ React 19), not published to npm.
 
 | Route | Screen |
 | --- | --- |
-| `#/` | Every survey on the server, with a badge when it is not taking responses (draft, closed, full and so on), and links to answer, edit and see results. |
+| `#/` | Every survey on the server as a card with its cover picture, with a badge when it is not taking responses (draft, closed, full and so on), and links to answer, edit and see results. |
 | `#/builder`, `#/builder/<id>` | Write a new survey, or edit a saved one. |
 | `#/s/<id>?<context>` | Answer a survey. |
 | `#/embed/<id>?<context>` | The same, without the app header, for iframes. |
@@ -15,7 +15,7 @@ React 19), not published to npm.
 ## Builder (`#/builder`, or `#/builder/<id>` to edit a saved survey)
 
 - Write the survey in YAML: questions, types, validation, translations and JsonLogic `rules`, `showIf` and `skipIf`.
-- Or switch to the **Form** view: survey settings (id, title, mode, status, opening window, response cap, abandoned
+- Or switch to the **Form** view: survey settings (id, title, description, cover picture, mode, status, opening window, response cap, abandoned
   answers), then a card per question with its id, type, text, media (source and alt text), section, required flag,
   answer options (value, label, score, where the option leads, image, shuffle), matrix rows, `showIf` / `skipIf` and
   branching rules, and an **Endings** card for each named ending's title, text and media. Simple answer comparisons (`answer < 18`)
@@ -37,6 +37,36 @@ React 19), not published to npm.
 
 When you edit a saved survey, the builder lists the changes since the last save (`diffDefinitions()`) above the Save
 button.
+
+- **Cover picture** (in the form's survey settings): pick one of the built-in illustrations, three of which are
+  suggested from the survey's title, description and question text, or paste an image URL with alt text.
+  **Automatic** leaves `cover` out, and the app then shows the best suggestion wherever the survey is listed, so it
+  follows the survey's topic as it changes.
+
+## Covers
+
+Every survey gets a cover on the home page and on its first page (stories open on their first scene's picture
+instead). `src/covers.ts` holds the built-in illustrations (hand-drawn SVG scenes at 320 × 160, rendered as `data:`
+URLs) with keywords for each, and `suggestCovers()` ranks them for a survey: words in the title count most, then the
+description, then question text, and story mode leans towards the lighthouse. Surveys that match nothing get a varied
+but stable pick based on their id. To add an illustration, add an entry to `ILLUSTRATIONS` with a unique `name`, a
+`label`, `alt` text and `keywords`.
+
+| Name | Picture | Picked for |
+| --- | --- | --- |
+| `sea` | Sailing boats on a sunny sea | general surveys, travel by sea |
+| `stars` | Smiling stars under a rainbow | feedback, reviews, ratings, NPS |
+| `coffee` | A coffee mug and a donut | coffee, tea, breaks, breakfast |
+| `rocket` | A rocket passing a ringed planet | space, science, products, apps |
+| `lighthouse` | A lighthouse at dusk | stories and adventures |
+| `party` | Balloons and confetti | parties, events, birthdays, RSVPs |
+| `pizza` | A slice of pizza | food, menus, lunch, recipes |
+| `balloon` | A hot-air balloon over hills | travel, trips, holidays |
+| `books` | Books, an apple and a pencil | quizzes, school, courses, training |
+| `plant` | A potted plant in the sun | health, wellbeing, habits, nature |
+| `chat` | Speech bubbles | teams, work, meetings, retros |
+| `cat` | A ginger cat with yarn | pets and animals |
+| `music` | A record wearing headphones | music, concerts, podcasts |
 
 ## Respondent app (`#/s/<id>`)
 
@@ -113,7 +143,7 @@ Actions** in the repository.
 ## Code layout
 
 `src/App.tsx` parses the hash route, picks a screen and holds the `Embed` wrapper. One file per screen: `Home`, `Builder` (with `FormEditor`, `Graph` and
-`Preview`), `Respondent`, `Results` and `Share`. `QuestionField` renders an input
+`Preview`), `Respondent`, `Results` and `Share`. `Cover` renders a survey's cover and the builder's cover picker, from the illustrations in `covers.ts`. `QuestionField` renders an input
 for each question type (and story choices) and is shared by the respondent app and the preview; `Media` renders
 images, video and audio. `api.ts` is the typed client for the
 server. `demo.ts` and `samples.ts` are the demo mode. `icons.tsx` holds the header's logo mark and navigation icons

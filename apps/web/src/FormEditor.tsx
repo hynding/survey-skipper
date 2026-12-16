@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import { CoverPicker } from './Cover';
 import type {
   AnswerInput,
   Condition,
@@ -108,6 +109,14 @@ export function FormEditor({ value, onChange }: FormEditorProps) {
             <span>Description</span>
             <textarea rows={2} value={value.description ?? ''} onChange={(e) => { set('description', e.target.value); }} />
           </label>
+          <div className="wide">
+            <span className="field-label">Cover picture</span>
+            <CoverPicker
+              value={value.cover}
+              topic={{ id: value.id, title: value.title, description: value.description, mode: value.mode, questions: questions.map((q) => q.text) }}
+              onChange={(cover) => { set('cover', cover); }}
+            />
+          </div>
           <label>
             <span>Status</span>
             <select value={value.status ?? ''} onChange={(e) => { set('status', e.target.value === '' ? undefined : e.target.value as SurveyStatus); }}>

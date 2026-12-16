@@ -249,6 +249,7 @@ None of these needs a breaking change. Each item ships as its own PR and is merg
 | --- | --- | --- | --- |
 | UI4 | ✅ Built (`apps/web` 0.8). **Form editor in the builder.** A Form / YAML toggle: the form edits settings, questions, options, `showIf` / `skipIf` and branching rules on the same survey as the YAML view, and switching is blocked while either side has an error. | web | M |
 | ST1 | ✅ Built (core 3.16, yaml 0.9, react 0.4, server 0.10, `apps/web` 0.10). **Choose-your-own-adventure stories with media.** Choice routes (`goTo` / `end` on answer options), `media` on questions, options and endings, `endings` content, `mode: story`, and a story layout in the web app. See section 8. | core, yaml, react, server, web | M |
+| CV1 | ✅ Built (core 3.17, yaml 0.10, server 0.11, `apps/web` 0.11). **Fun cover pictures.** `cover` on the definition (`{ illustration }` or `{ src, alt }`), thirteen built-in illustrations, suggestions from the survey's topic, covers on the home page cards and the first page, and a cover picker in the builder form. Steve asked 2026-12-16. | core, yaml, server, web | S |
 | MX0 | 📝 Planned, not built. **Matrix and table questions.** Cell types beyond one radio per row, opt-out columns, scale presets and labels, side-by-side scales, row logic and follow-ups, phone layouts, and a table editor in the builder. See section 9. | core, yaml, react, server, web | L |
 
 ## 8. Choose-your-own-adventure stories (planned and built 2026-12-16)

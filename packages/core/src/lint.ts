@@ -21,7 +21,8 @@ export type LintCode =
   | 'unknown-validator'
   | 'quota-limit'
   | 'unsafe-media'
-  | 'unknown-ending';
+  | 'unknown-ending'
+  | 'cover-shape';
 
 export interface LintIssue {
   severity: 'error' | 'warning';
@@ -116,6 +117,19 @@ export function lintDefinition(definition: SurveyDefinition): LintIssue[] {
     }
   }
 
+  const { cover } = definition;
+  if (cover !== undefined) {
+    const hasSrc = typeof cover.src === 'string' && cover.src !== '';
+    const hasIllustration = typeof cover.illustration === 'string' && cover.illustration !== '';
+    if (!hasSrc && !hasIllustration) {
+      issues.push({ severity: 'warning', code: 'cover-shape', message: 'The cover needs an "illustration" name or an image "src"' });
+    } else if (hasSrc && hasIllustration) {
+      issues.push({ severity: 'warning', code: 'cover-shape', message: 'The cover has both an "illustration" and a "src"; apps show the "src"' });
+    }
+    if (cover.src !== undefined) {
+      checkMedia([{ src: cover.src }], 'The cover', undefined, issues);
+    }
+  }
   for (const [name, ending] of Object.entries(definition.endings)) {
     checkMedia(ending.media, `Ending "${name}"`, undefined, issues);
   }

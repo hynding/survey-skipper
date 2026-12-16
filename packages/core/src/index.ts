@@ -17,6 +17,7 @@ export type {
   AnswerMap,
   Availability,
   ClosedReason,
+  Cover,
   Ending,
   SurveyDefinitionInput,
   SurveyDefinitionJSON,

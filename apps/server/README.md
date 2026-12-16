@@ -71,7 +71,7 @@ All bodies are JSON. 🔑 marks creator routes that need the API key when one is
 | Route | What it does |
 | --- | --- |
 | `GET /health` | `{ ok: true }` |
-| `GET /definitions` | Latest version of every definition: id, version, title, description, status, open window, question count, and `accepting` / `reason` (see below). |
+| `GET /definitions` | Latest version of every definition: id, version, title, description, `cover`, `mode`, status, open window, question count, and `accepting` / `reason` (see below). |
 | 🔑 `POST /definitions` | Save a definition (JSON, or YAML with `Content-Type: application/yaml`). It needs an `id`. Returns `{ definition, lint }`. |
 | `GET /definitions/:id?version=` | A definition, latest version by default. |
 | `GET /definitions/:id/lint` | Lint issues for a definition. |

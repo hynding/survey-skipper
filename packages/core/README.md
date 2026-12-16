@@ -59,6 +59,7 @@ Every field is optional except a question's `id`. Each is covered in the section
 | Survey field | What it does |
 | --- | --- |
 | `id`, `version`, `title`, `description` | Identity and display text. Stores key definitions by `id` and `version`. |
+| `cover` | A fun picture for lists and the first page: `{ illustration: 'rocket' }` names one the app provides, `{ src, alt }` is your own image (see Covers). |
 | `questions` | The questions, in order. |
 | `variables` | Named JsonLogic expressions, readable as `vars.<name>`. |
 | `sections` | Per-section settings, e.g. `{ ratings: { randomize: true } }`. |
@@ -211,6 +212,20 @@ answer counts), with totals per question `section`. Custom answers score the que
 `showIf`, variables and piped text can read `score` and `scores.<section>`, for example
 `{ if: { '>=': [{ var: 'score' }, 4] }, end: 'pass' }` or `"You scored {{score}}"`. Pass the definition as the second
 argument of `aggregate()` to get `score` statistics (count, mean, min, max, distribution) over completed sessions.
+
+### Covers
+
+A survey can carry a cover picture for survey lists and its first page:
+
+```ts
+new SurveyDefinition({ title: 'Space quiz', cover: { illustration: 'rocket' }, questions });
+new SurveyDefinition({ title: 'Beach day', cover: { src: 'https://example.com/beach.jpg', alt: 'A sunny beach' }, questions });
+```
+
+`illustration` names a picture the app provides (the web app ships thirteen, such as `sea`, `stars`, `coffee`,
+`rocket`, `party`, `pizza`, `balloon`, `books`, `plant`, `chat`, `cat`, `music` and `lighthouse`, and suggests one from
+the survey's topic when `cover` is left out). `src` is checked like other media: `lintDefinition()` reports unsafe
+sources as `unsafe-media`, and warns (`cover-shape`) when a cover has neither field, or both.
 
 ### Stories and media
 

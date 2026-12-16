@@ -30,7 +30,7 @@ export function loadSurvey(text: string): SurveyDefinition {
 }
 
 /**
- * Writes a survey definition (metadata, questions, answer options, rules, `showIf` / `skipIf`, media, endings and
+ * Writes a survey definition (metadata, cover, questions, answer options, rules, `showIf` / `skipIf`, media, endings and
  * answer map) as
  * YAML. Given a session, writes its definition; respondent state such as answers, history and context is left out.
  */
@@ -41,6 +41,7 @@ export function stringifySurvey(survey: SurveyDefinition | SurveySession | Surve
     version: s.version,
     title: s.title,
     description: s.description,
+    cover: s.cover,
     customKey: s.customKey === '*' ? undefined : s.customKey,
     keepAbandonedAnswers: s.keepAbandonedAnswers ? undefined : false,
     variables: Object.keys(s.variables).length > 0 ? s.variables : undefined,
