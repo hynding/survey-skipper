@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { AnswerValue } from 'survey-skipper';
+import type { AnswerValue, Cover } from 'survey-skipper';
 import { ApiError, type Api, type FieldErrors, type SessionView } from './api';
+import { SurveyCover } from './Cover';
+import type { CoverTopic } from './covers';
 import { MediaList } from './Media';
 import { isStoryChoice, QuestionField } from './QuestionField';
 
@@ -22,6 +24,7 @@ export function Respondent({ api, definitionId, context, onFinish, storage = saf
   const [view, setView] = useState<SessionView | null>(null);
   const [total, setTotal] = useState<number | null>(null);
   const [story, setStory] = useState(false);
+  const [cover, setCover] = useState<{ cover: Cover | undefined; topic: CoverTopic } | null>(null);
   const [drafts, setDrafts] = useState<Record<string, AnswerValue | undefined>>({});
   const [errors, setErrors] = useState<FieldErrors>({});
   const [problem, setProblem] = useState<string | null>(null);
@@ -34,7 +37,7 @@ export function Respondent({ api, definitionId, context, onFinish, storage = saf
   }, [storage, definitionId]);
 
   // Kept across React's development double-run of effects, so a first visit starts only one session.
-  const loading = useRef<Promise<{ session: SessionView; total: number; story: boolean }> | null>(null);
+  const loading = useRef<Promise<{ session: SessionView; total: number; story: boolean; cover: { cover: Cover | undefined; topic: CoverTopic } }> | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -52,7 +55,12 @@ export function Respondent({ api, definitionId, context, onFinish, storage = saf
       }
       session ??= await api.startSession(definitionId, context);
       const definition = await api.getDefinition(definitionId);
-      return { session, total: definition.questions.length, story: definition.mode === 'story' };
+      return {
+        session,
+        total: definition.questions.length,
+        story: definition.mode === 'story',
+        cover: { cover: definition.cover, topic: { id: definition.id, title: definition.title, description: definition.description, mode: definition.mode } },
+      };
     };
     loading.current ??= load();
     loading.current.then(
@@ -60,6 +68,7 @@ export function Respondent({ api, definitionId, context, onFinish, storage = saf
         if (!cancelled) {
           setTotal(loaded.total);
           setStory(loaded.story);
+          setCover(loaded.cover);
           show(loaded.session);
         }
       },
@@ -174,6 +183,8 @@ export function Respondent({ api, definitionId, context, onFinish, storage = saf
         void submit();
       }}
     >
+      {/* Stories open on their first scene's own picture, so only surveys show the cover, on their first page. */}
+      {!story && answered === 0 && cover ? <SurveyCover cover={cover.cover} topic={cover.topic} className="respondent-cover" /> : null}
       {story ? null : (
         <div className="progress" role="progressbar" aria-label="Progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress}>
           <div style={{ width: `${String(progress)}%` }} />

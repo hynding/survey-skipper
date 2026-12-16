@@ -33,6 +33,20 @@ export interface Ending {
   media?: MediaItem | MediaItem[];
 }
 
+/**
+ * The picture that goes with a survey on lists and its first page: either the name of an illustration the app
+ * provides (the web app ships a set, such as `rocket` or `coffee`) or an image of your own. Set one of `illustration`
+ * or `src`; when both are set, apps show `src`.
+ */
+export interface Cover {
+  /** The name of an illustration the app provides. Apps that don't know the name fall back to their default. */
+  illustration?: string;
+  /** An `http(s)` URL, a relative path, or a `data:image/…` URL. Checked like other media by `lintDefinition`. */
+  src?: string;
+  /** Text alternative for the image. Leave it empty for a purely decorative picture. */
+  alt?: string;
+}
+
 /** Why a survey is not taking new responses. */
 export type ClosedReason = 'draft' | 'closed' | 'not_yet_open' | 'past_close' | 'full';
 
@@ -51,6 +65,8 @@ export interface SurveyDefinitionInput {
   version?: string | number;
   title?: string;
   description?: string;
+  /** A fun picture shown with the survey on lists and its first page. See {@link Cover}. */
+  cover?: Cover;
   /** Plain objects are wrapped in {@link Question}. */
   questions?: (Question | QuestionInput)[];
   answerMap?: AnswerMap;
@@ -117,6 +133,7 @@ export class SurveyDefinition {
   version: string | number | undefined;
   title: string | undefined;
   description: string | undefined;
+  cover: Cover | undefined;
   questions: Question[];
   answerMap: AnswerMap;
   customKey: string;
@@ -141,6 +158,7 @@ export class SurveyDefinition {
     version,
     title,
     description,
+    cover,
     questions = [],
     answerMap = {},
     customKey,
@@ -166,6 +184,7 @@ export class SurveyDefinition {
     this.version = version;
     this.title = title;
     this.description = description;
+    this.cover = cover === undefined ? undefined : { ...cover };
     this.questions = questions.map((q) => Question.from(q));
     this.answerMap = answerMap;
     this.customKey = customKey?.length ? customKey : '*';
@@ -299,6 +318,7 @@ export class SurveyDefinition {
       version: this.version,
       title: this.title,
       description: this.description,
+      ...(this.cover === undefined ? {} : { cover: this.cover }),
       questions: this.questions,
       answerMap: this.answerMap,
       customKey: this.customKey,

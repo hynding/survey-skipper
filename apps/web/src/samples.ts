@@ -7,6 +7,7 @@ export const SAMPLE_SURVEYS: SurveyDefinitionInput[] = [
     version: 1,
     title: 'Coffee break',
     description: 'Branches on your first answer: coffee drinkers and tea drinkers see different questions.',
+    cover: { illustration: 'coffee' },
     questions: [
       {
         id: 'drinks_coffee',
@@ -70,6 +71,7 @@ export const SAMPLE_SURVEYS: SurveyDefinitionInput[] = [
     version: 1,
     title: 'Product feedback',
     description: 'A 0 to 10 score decides the follow-up: unhappy, neutral and happy customers get different questions.',
+    cover: { illustration: 'stars' },
     questions: [
       {
         id: 'nps',
@@ -123,6 +125,7 @@ export const SAMPLE_SURVEYS: SurveyDefinitionInput[] = [
     version: 1,
     title: 'Space quiz',
     description: 'Answers carry points, and the last question reads your score.',
+    cover: { illustration: 'rocket' },
     questions: [
       {
         id: 'planets',
@@ -176,6 +179,7 @@ export const SAMPLE_SURVEYS: SurveyDefinitionInput[] = [
     version: 1,
     title: 'The lighthouse keeper',
     description: 'A choose-your-own-adventure story: each choice leads to a different scene, with a picture for every scene and ending.',
+    cover: { illustration: 'lighthouse' },
     mode: 'story',
     questions: [
       {

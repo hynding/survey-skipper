@@ -21,6 +21,7 @@ export interface DefinitionChange {
 const SURVEY_FIELDS = [
   'title',
   'description',
+  'cover',
   'version',
   'status',
   'opensAt',

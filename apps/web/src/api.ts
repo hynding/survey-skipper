@@ -1,4 +1,4 @@
-import type { LintIssue, QuotaStatus, SurveyDefinitionJSON, SurveyStats, ValidationError } from 'survey-skipper';
+import type { Cover, LintIssue, SurveyMode, QuotaStatus, SurveyDefinitionJSON, SurveyStats, ValidationError } from 'survey-skipper';
 import type { SessionView } from 'survey-skipper-server';
 
 export type { SessionView, QuestionView } from 'survey-skipper-server';
@@ -8,6 +8,9 @@ export interface DefinitionSummary {
   version?: string | number;
   title?: string;
   description?: string;
+  /** The survey's own cover, if it set one. */
+  cover?: Cover;
+  mode?: SurveyMode;
   questions: number;
   status?: 'draft' | 'open' | 'closed';
   opensAt?: string;

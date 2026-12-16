@@ -444,6 +444,8 @@ function summary(definition: SurveyDefinition) {
     version: definition.version,
     title: definition.title,
     description: definition.description,
+    ...(definition.cover === undefined ? {} : { cover: definition.cover }),
+    ...(definition.mode === undefined ? {} : { mode: definition.mode }),
     questions: definition.questions.length,
   };
 }

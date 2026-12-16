@@ -28,6 +28,38 @@
     "keepAbandonedAnswers": {
       "type": "boolean"
     },
+    "cover": {
+      "type": "object",
+      "description": "A fun picture shown with the survey: the name of an illustration the app provides, or an image of your own.",
+      "properties": {
+        "illustration": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The name of an illustration the app provides, such as rocket or coffee."
+        },
+        "src": {
+          "type": "string",
+          "minLength": 1,
+          "description": "An http(s) URL, a relative path, or a data:image URL."
+        },
+        "alt": {
+          "type": "string"
+        }
+      },
+      "anyOf": [
+        {
+          "required": [
+            "illustration"
+          ]
+        },
+        {
+          "required": [
+            "src"
+          ]
+        }
+      ],
+      "additionalProperties": false
+    },
     "questions": {
       "type": "array",
       "items": {
