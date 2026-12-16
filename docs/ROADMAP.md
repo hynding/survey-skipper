@@ -249,6 +249,7 @@ None of these needs a breaking change. Each item ships as its own PR and is merg
 | --- | --- | --- | --- |
 | UI4 | ✅ Built (`apps/web` 0.8). **Form editor in the builder.** A Form / YAML toggle: the form edits settings, questions, options, `showIf` / `skipIf` and branching rules on the same survey as the YAML view, and switching is blocked while either side has an error. | web | M |
 | ST1 | ✅ Built (core 3.16, yaml 0.9, react 0.4, server 0.10, `apps/web` 0.10). **Choose-your-own-adventure stories with media.** Choice routes (`goTo` / `end` on answer options), `media` on questions, options and endings, `endings` content, `mode: story`, and a story layout in the web app. See section 8. | core, yaml, react, server, web | M |
+| MX0 | 📝 Planned, not built. **Matrix and table questions.** Cell types beyond one radio per row, opt-out columns, scale presets and labels, side-by-side scales, row logic and follow-ups, phone layouts, and a table editor in the builder. See section 9. | core, yaml, react, server, web | L |
 
 ## 8. Choose-your-own-adventure stories (planned and built 2026-12-16)
 
@@ -278,3 +279,130 @@ State such as an inventory or health is already possible with `variables`, `scor
 | ST3 | **Video embeds** (YouTube, Vimeo) as `type: embed`, rendered in a sandboxed iframe with an allow-list of hosts. | Plain video files work today. |
 | ST4 | **Translated media text.** `alt` and `caption` in question and ending `translations`. | Scene text is already translatable. |
 | ST5 | **Story map in results.** A view of which choices readers take and which endings they reach, drawn on the graph. | `aggregate()` already counts endings and routes. |
+
+## 9. Matrix and table questions (planned 2026-12-16)
+
+Steve asked for "table selection options and UX friendly ways to configure them", with a flight-rating grid as the
+example: rows Booking, Seat comfort, Personnel, Food, Arrival; columns 1 to 5 plus **No answer**; the caption
+`1 = "Very bad", 5 = "Very good"`.
+
+### What works today
+
+A3 / A8 built a `matrix` type: `rows` plus `answers` as columns, one radio per row, answer `{ row: column }`,
+`required` means every row, rules read rows (`{ "var": "answers.grid.food" }`), CSV gets a `<id>:<row>` column per
+row, `aggregate()` counts `row: column` pairs. The builder form edits Columns and Rows as two plain lists.
+
+So the example can be built today, except that **No answer** is just another column (it would count in a mean or a
+score), the end labels have to live in the question text, and the table scrolls sideways on a phone.
+
+### Table questions people actually use
+
+| Pattern | Example | Cell | Answer shape |
+| --- | --- | --- | --- |
+| Rating / Likert grid | The flight example; agree-disagree statements | one radio per row | `{ row: col }` (today) |
+| Opt-out column | "No answer", "N/A", "Didn't use" | radio, but not part of the scale | `{ row: col }`, column flagged |
+| Semantic differential | Cheap ... Expensive, Slow ... Fast | radio, a label at each end of the row | `{ row: col }` |
+| Checkbox grid | Which features do you use on phone / laptop / tablet? | several per row | `{ row: [col, ...] }` |
+| Dropdown grid | Pick a frequency for each of 12 activities (too wide for radios) | one select per row | `{ row: col }` |
+| Side-by-side scales | Importance *and* satisfaction for each attribute | one radio per row per scale | `{ row: { scale: col } }` |
+| Text / number grid | Hours per day on each device, weekday vs weekend | an input per cell | `{ row: { col: value } }` |
+| Constant sum | Split 100 points across these priorities | a number per row, total fixed | `{ row: number }` |
+| Assignment grid | Put each option into 1st / 2nd / 3rd place | radio, each column used once | `{ row: col }` |
+| Follow-up per row | "Why did you rate Food 2?" only for rows rated low | a question built from rows | text per carried row |
+
+### Design
+
+**One `matrix` type with a `cell` setting**, rather than a type per pattern, so the builder can switch between them
+without losing rows and columns. Everything below is additive: old definitions mean exactly what they mean today.
+
+```yaml
+- id: flight
+  type: matrix
+  text: Please rate the following aspects of your flight.
+  cell: radio            # radio (default) | checkbox | select | text | number
+  scale:
+    preset: quality-5    # fills the columns; or write answers by hand as today
+    from: 1
+    to: 5
+    startLabel: Very bad
+    endLabel: Very good
+  optOut: No answer      # an extra column, set apart, left out of scores and means
+  rows: [Booking, Seat comfort, Personnel, Food, Arrival]
+  randomizeRows: true
+  layout: auto           # auto (table on wide screens, cards on phones) | table | cards | one-at-a-time
+  required: true         # or validation.minRows: 3
+```
+
+| Need | Design |
+| --- | --- |
+| End labels | `scale.startLabel` / `endLabel` (and an optional `midLabel`), shown under the first and last columns and on each card on phones. Also works on `rating` questions. Translatable. |
+| No answer / N/A | Column option `optOut: true` (or the `optOut: <label>` shorthand above). Drawn after a divider, excluded from `score`, means and top-box, counted separately in analytics. Also allowed on `single` questions. |
+| Numeric columns | A `scale` with `from` / `to` / `step` generates numeric column values, so means, scoring and rules like `{ "<=": [{ "var": "answers.flight.food" }, 2] }` work. |
+| Presets | Built-in `scale.preset` names: `agree-5`, `agree-7`, `satisfaction-5`, `quality-5`, `importance-5`, `frequency-5`, `likelihood-5`, `yes-no-unsure`, `numeric` (with `from` / `to`). A preset expands to plain `answers` when the builder saves, so the YAML stays readable and editable. |
+| Reusable scales | Definition-level `scales: { name: { answers, startLabel, endLabel, optOut } }`, used as `scale: name` by any matrix, single or rating question. One edit updates every question that shares it. |
+| Bipolar rows | A row may have `endText` (the label at the right end): `{ value: price, text: Cheap, endText: Expensive }`. |
+| Several per row | `cell: checkbox`: answer `{ row: [col, ...] }`. `validation.minSelected` / `maxSelected` apply per row. A column with `exclusive: true` clears the others in its row (e.g. "None"). |
+| Wide scales | `cell: select` renders a dropdown per row; same answer shape as radio. |
+| Side-by-side | `groups: [{ id: importance, text, scale }, { id: satisfaction, text, scale }]`; answer `{ row: { group: col } }`. Rules read `answers.q.row.group`. |
+| Input grids | `cell: text` / `number` with `answers` as columns; answer `{ row: { col: value } }`. `validation` (min, max, pattern) applies per cell. |
+| Constant sum | `cell: number` with no columns and `validation.sum: 100` (optionally `min` / `max` per row); the UI shows a running total. |
+| Each column once | `validation.uniqueColumns: true` (assignment grids, "pick a different rank per row"). |
+| Partial answers | `validation.minRows: n`. `required: true` stays "every row". |
+| Row logic | Rows get `showIf` (e.g. only rate Food if they ate), and `rowsFrom: { question, include }` mirrors `answersFrom` to carry rows forward from an earlier multi choice ("rate the airlines you flew"). |
+| Follow-ups per row | `answersFrom` / `rowsFrom` gain `where: <condition on value>`: `rowsFrom: { question: flight, where: { "<=": [{ "var": "value" }, 2] } }` builds a "Tell us why" text grid with only the low-rated rows, and is routed past when none match. |
+| Rules | A `rows` operator returns the rows whose value matches a condition, so "any row rated 1 or 2" is `{ ">": [{ "count": [{ "rows": ["flight", { "<=": [{ "var": "value" }, 2] }] }] }, 0] }`; the builder offers it as "any / all / none of the rows ...". |
+| Scoring | Column `score` as today; per-row `weight`; `optOut` columns score nothing. |
+| Analytics | `aggregate()` adds per-row mean, median, top-2 / bottom-2 box and opt-out count for numeric scales. Results draw a diverging stacked bar per row (Likert chart) and a heat-map table for other grids. CSV: `<id>:<row>` per row, `<id>:<row>:<col>` for checkbox and input grids, `<id>:<row>:<group>` for side-by-side. |
+| Phones | `layout: auto` (the default) shows the table when it fits and otherwise one card per row with the scale as large tap targets; `one-at-a-time` shows a row, advances on tap, and has a row counter. Both keep the same answer. |
+| Accessibility | Each row is a `radiogroup` labelled by the row and the question; arrow keys move along a row; end labels are part of each option's accessible name ("1, Very bad"); opt-out columns are announced as such. |
+
+Every new field goes into the core types and `toJSON`, the JSON Schema, and `stringifySurvey`, per CLAUDE.md. The
+answer-shape additions (`[cols]`, `{ col: value }`, `{ group: col }`) are new cases of `MatrixValue`, so
+`valueKey()` / `formatAnswerValue()`, validation, CSV, diff and `migrateSession` all need them, but no
+`SCHEMA_VERSION` bump: old answers stay valid.
+
+### Builder UX
+
+The aim is that the flight example takes under a minute in the form, with no YAML.
+
+1. **Pick the kind of table.** Choosing *Matrix / table* opens a small gallery of the patterns above (rating grid,
+   checkbox grid, dropdown grid, side-by-side, input grid, constant sum) with a thumbnail each. The choice sets `cell`
+   (and `groups`); it can be changed later without losing rows or columns.
+2. **Pick a scale, not columns.** A *Scale* menu lists the presets with their labels written out ("Very bad ... Very
+   good, 5 points"), a *Numbers* option with From / To / end labels, the survey's saved scales, and *Custom*. A
+   *No answer column* switch with an editable label sits beside it. Custom columns are still a list with values,
+   labels and scores.
+3. **Edit in the table itself.** The question card shows the live table: click a column header or row label to
+   rename it, Tab to the next one, Enter adds a row, `+` at the end of the header or the last row adds one, drag
+   handles reorder, a hover `x` removes. Values are generated from labels (slugs) and shown only under *Advanced*.
+4. **Paste a list.** Pasting several lines into a row label adds a row per line; pasting a copied spreadsheet range
+   (tab-separated) fills columns from the first line and rows from the rest. *Swap rows and columns* is one button.
+5. **Options, in plain words.** Toggles for *Shuffle rows*, *Each column only once*, *Answer at least [n] rows* /
+   *every row*, and *Layout on phones* (cards / one at a time / scroll). Per-row overflow menu: *Only show this row
+   if ...*, *Right-hand label* (semantic differential), *Weight*.
+6. **Follow-up in one click.** *Ask a follow-up for rows rated ...* (with a range picker on the scale) adds the next
+   question as a text grid with `rowsFrom ... where`, already wired.
+7. **Branching that speaks rows.** The rule builder offers *any / all / none of the rows is [condition]* and
+   *row [x] is [condition]*, which write the `rows` operator or `answers.q.row`.
+8. **Save a scale.** *Save this scale* stores it under `scales` for reuse by other questions; editing it later asks
+   whether to update every question that uses it.
+9. **Preview at phone width.** A desktop / phone toggle on the question preview shows the card layout.
+
+### Build order (each one PR, after a go-ahead)
+
+| ID | Feature | Packages | Size |
+| --- | --- | --- | --- |
+| MX1 | Scale labels (`startLabel` / `endLabel` / `midLabel`), `optOut` columns, numeric `scale` with `from` / `to`, presets, `randomizeRows`, `validation.minRows`; the flight example as a demo sample. | core, yaml, web | M |
+| MX2 | Builder table editor: kind gallery, scale menu, in-place editing, paste, swap, plain-word toggles. | web | M |
+| MX3 | Phone layouts (`layout: auto / cards / one-at-a-time`) and keyboard / screen-reader pass on every grid. | web, react | S |
+| MX4 | `cell: checkbox` and `cell: select`, `exclusive` columns. | core, yaml, web | M |
+| MX5 | Row logic and follow-ups: row `showIf`, `rowsFrom`, `where` on `rowsFrom` / `answersFrom`, the `rows` operator, row rules in the builder. | core, yaml, web | M |
+| MX6 | Analytics: per-row mean / top-box / opt-out, Likert chart and heat map in Results, CSV columns for the new shapes. | core, web | M |
+| MX7 | Reusable `scales` at definition level, shared by matrix, single and rating questions. | core, yaml, web | S |
+| MX8 | Side-by-side `groups`, `cell: text / number` input grids, constant sum (`validation.sum`), `uniqueColumns`, bipolar `endText`. | core, yaml, web | L |
+
+MX1 to MX3 cover the example end to end; MX4 to MX6 cover most other surveys; MX7 and MX8 are for heavier research
+surveys.
+
+**Out of scope here:** MaxDiff and conjoint (they need experimental designs, not a table), and per-row piping of
+answers into other text beyond what `{{answers.q.row}}` already does.
