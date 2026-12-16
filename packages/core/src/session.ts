@@ -4,6 +4,7 @@ import type { Question, QuestionId } from './question.js';
 import type { MediaItem } from './media.js';
 import { compute, evaluate, type RuleData } from './rules.js';
 import { OVER_QUOTA, type Quota } from './quotas.js';
+import type { ScaleLabels } from './scales.js';
 import { scoreAnswers, type Score } from './scoring.js';
 import { validateAnswer, type ValidationError } from './validation.js';
 
@@ -250,6 +251,49 @@ export class SurveySession {
     return all.map((a) => (a.fixed || a.isCustom ? a : (movable[next++] ?? a)));
   }
 
+  /**
+   * A matrix question's rows in the order this respondent sees them: shuffled when the question has `randomizeRows`,
+   * with `fixed` rows kept in place. The order is the same every time for a session. Defaults to the current question.
+   */
+  getRows(question?: Question | null): Answer[] {
+    const q = question ?? this.getQuestion();
+    if (!q?.rows) {
+      return [];
+    }
+    const all = [...q.rows];
+    if (!q.randomizeRows) {
+      return all;
+    }
+    const movable = all.filter((a) => !a.fixed);
+    shuffle(movable, random(this.seed ^ hash(`rows:${String(q.id)}`)));
+    let next = 0;
+    return all.map((a) => (a.fixed ? a : (movable[next++] ?? a)));
+  }
+
+  /** A matrix row's text in the session's locale, falling back to its own `text`. */
+  getRowText(row: Answer, question?: Question | null): string {
+    const q = question ?? this.getQuestion();
+    const key = valueKey(row.value);
+    const translated = q ? this.pick(q.translations, (t) => t.rows?.[key]) : undefined;
+    return translated ?? row.text ?? '';
+  }
+
+  /** The labels at the ends and middle of the question's scale, in the session's locale. Empty without a scale. */
+  getScaleLabels(question?: Question | null): ScaleLabels {
+    const q = question ?? this.getQuestion();
+    if (!q) {
+      return {};
+    }
+    const labels: ScaleLabels = { ...q.scaleLabels };
+    for (const key of ['startLabel', 'midLabel', 'endLabel'] as const) {
+      const translated = this.pick(q.translations, (t) => t.scale?.[key]);
+      if (translated !== undefined) {
+        labels[key] = translated;
+      }
+    }
+    return labels;
+  }
+
   /** The options `q` carries forward from an earlier question (`answersFrom`), in that question's order. */
   private carriedOptions(q: Question, seen = new Set<string>()): Answer[] {
     const from = q.answersFrom;
@@ -447,7 +491,7 @@ export class SurveySession {
     if (!target) {
       return { ok: false, errors: [] };
     }
-    const errors = validateAnswer(target, answer, this.getOptions(target));
+    const errors = validateAnswer(target, answer, this.getOptions(target), this.getRows(target));
     if (errors.length === 0) {
       this.setAnswer(answer, target);
     } else {
@@ -459,7 +503,7 @@ export class SurveySession {
   /** Validates the stored answer to the current question, or to `question` when given. */
   validate(question?: Question): ValidationError[] {
     const target = question ?? this.getQuestion();
-    return target ? validateAnswer(target, this.answers[String(target.id)], this.getOptions(target)) : [];
+    return target ? validateAnswer(target, this.answers[String(target.id)], this.getOptions(target), this.getRows(target)) : [];
   }
 
   /** Answers the current question, or `futureQuestion` when given (a pre-answer), without validating. */

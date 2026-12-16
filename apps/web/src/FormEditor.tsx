@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import { CoverPicker } from './Cover';
+import { MatrixEditor } from './MatrixEditor';
 import type {
   AnswerInput,
   Condition,
@@ -8,6 +9,7 @@ import type {
   QuestionId,
   QuestionInput,
   Rule,
+  Scale,
   SurveyDefinitionInput,
   SurveyMode,
   SurveyStatus,
@@ -160,6 +162,11 @@ export function FormEditor({ value, onChange }: FormEditorProps) {
             0,
           )}
           onChange={(next) => { updateQuestion(i, next); }}
+          scales={value.scales ?? {}}
+          onScalesChange={(next) => { set('scales', Object.keys(next).length > 0 ? next : undefined); }}
+          onSaveScale={(scaleName, scale, next) => {
+            onChange({ ...value, scales: { ...value.scales, [scaleName]: scale }, questions: questions.map((old, j) => (j === i ? next : old)) });
+          }}
           onMove={(by) => { move(i, by); }}
           onRemove={() => { remove(i); }}
         />
@@ -197,6 +204,10 @@ interface QuestionCardProps {
   /** How many rules on other questions go to this one. */
   inbound: number;
   onChange: (q: QuestionInput) => void;
+  /** The survey's named scales, for matrix questions. */
+  scales: Record<string, Scale>;
+  onScalesChange: (scales: Record<string, Scale>) => void;
+  onSaveScale: (name: string, scale: Scale, q: QuestionInput) => void;
   onMove: (by: -1 | 1) => void;
   onRemove: () => void;
 }
@@ -221,7 +232,7 @@ function TrashIcon() {
   );
 }
 
-function QuestionCard({ index, count, question: q, ids, inbound, onChange, onMove, onRemove }: QuestionCardProps) {
+function QuestionCard({ index, count, question: q, ids, inbound, onChange, scales, onScalesChange, onSaveScale, onMove, onRemove }: QuestionCardProps) {
   const [confirming, setConfirming] = useState(false);
   const name = `Question ${String(index + 1)}`;
   const set = <K extends keyof QuestionInput>(key: K, v: QuestionInput[K] | undefined) => {
@@ -282,20 +293,19 @@ function QuestionCard({ index, count, question: q, ids, inbound, onChange, onMov
         </label>
       </div>
 
-      {CHOICE_TYPES.has(type) || answers.length > 0 ? (
+      {type === 'matrix' ? (
+        <MatrixEditor name={name} question={q} onChange={onChange} scales={scales} onScalesChange={onScalesChange} onSaveScale={onSaveScale} />
+      ) : CHOICE_TYPES.has(type) || answers.length > 0 ? (
         <OptionList
-          title={type === 'matrix' ? 'Columns' : 'Answer options'}
-          noun={type === 'matrix' ? 'column' : 'option'}
+          title="Answer options"
+          noun="option"
           options={answers}
           onChange={(next) => { set('answers', next.length > 0 ? next : undefined); }}
           withScore
-          routes={type === 'matrix' ? undefined : ids.filter((id) => id !== q.id)}
+          routes={ids.filter((id) => id !== q.id)}
           randomize={q.randomize === true}
           onRandomize={(r) => { set('randomize', r ? true : undefined); }}
         />
-      ) : null}
-      {type === 'matrix' ? (
-        <OptionList title="Rows" noun="row" options={q.rows ?? []} onChange={(next) => { set('rows', next.length > 0 ? next : undefined); }} />
       ) : null}
 
       <details className="logic" open={q.showIf !== undefined || q.skipIf !== undefined || rules.length > 0}>

@@ -136,12 +136,14 @@ void test('choice and matrix options can be added', () => {
   toForm();
   const parking = screen.getByRole('group', { name: 'Question 3' });
   fireEvent.change(within(parking).getByLabelText('Type'), { target: { value: 'matrix' } });
-  fireEvent.click(within(parking).getByText('Add column'));
-  fireEvent.change(within(parking).getByLabelText('Columns 1 value'), { target: { value: '1' } });
-  fireEvent.change(within(parking).getByLabelText('Columns 1 label'), { target: { value: 'Hard' } });
-  fireEvent.change(within(parking).getByLabelText('Columns 1 score'), { target: { value: '2' } });
+  fireEvent.change(within(parking).getByLabelText('Question 3 scale'), { target: { value: 'custom' } });
+  fireEvent.click(within(parking).getByLabelText('Show values and scores'));
+  fireEvent.change(within(parking).getByLabelText('Question 3 column 1 value'), { target: { value: '1' } });
+  fireEvent.change(within(parking).getByLabelText('Question 3 column 1 label'), { target: { value: 'Hard' } });
+  fireEvent.change(within(parking).getByLabelText('Question 3 column 1 score'), { target: { value: '2' } });
   fireEvent.click(within(parking).getByText('Add row'));
-  fireEvent.change(within(parking).getByLabelText('Rows 1 label'), { target: { value: 'At work' } });
+  fireEvent.change(within(parking).getByLabelText('Question 3 row 1 value'), { target: { value: 'row1' } });
+  fireEvent.change(within(parking).getByLabelText('Question 3 row 1 label'), { target: { value: 'At work' } });
 
   toYaml();
   const q = parseSurvey(yaml()).questions?.[2];
@@ -259,4 +261,72 @@ void test('story mode, scene media, choice routes, choice images and endings are
     { value: 'bus', text: 'Bus', end: 'by_bus' },
   ]);
   assert.deepEqual(parsed.endings, { by_bus: { title: 'Enjoy the ride' } });
+});
+
+function matrixQuestion() {
+  render(<Builder api={api} storage={noStorage} />);
+  toForm();
+  const card = screen.getByRole('group', { name: 'Question 3' });
+  fireEvent.change(within(card).getByLabelText('Type'), { target: { value: 'matrix' } });
+  return card;
+}
+
+void test('a matrix question gets a numeric scale with end labels and a No answer column, without typing columns', () => {
+  const card = matrixQuestion();
+  fireEvent.change(within(card).getByLabelText('Question 3 scale'), { target: { value: 'numeric' } });
+  fireEvent.change(within(card).getByLabelText('Question 3 start label'), { target: { value: 'Very bad' } });
+  fireEvent.change(within(card).getByLabelText('Question 3 end label'), { target: { value: 'Very good' } });
+  fireEvent.click(within(card).getByLabelText('Add a “No answer” column'));
+  fireEvent.click(within(card).getByText('Add row'));
+  fireEvent.change(within(card).getByLabelText('Question 3 row 1 label'), { target: { value: 'Seat comfort' } });
+  fireEvent.change(within(card).getByLabelText('Question 3 rows to answer'), { target: { value: 'all' } });
+  // The preview shows the columns the scale makes.
+  assert.ok(within(card).getByLabelText('Seat comfort: 1, Very bad'));
+  assert.ok(within(card).getByLabelText('Seat comfort: No answer'));
+  fireEvent.change(within(card).getByLabelText('Question 3 layout'), { target: { value: 'one-at-a-time' } });
+  fireEvent.click(within(card).getByLabelText('Shuffle rows'));
+
+  toYaml();
+  const q = parseSurvey(yaml()).questions?.[2];
+  assert.deepEqual(q?.scale, { preset: 'numeric', from: 1, to: 5, startLabel: 'Very bad', endLabel: 'Very good' });
+  assert.equal(q.answers, undefined);
+  assert.equal(q.optOut, 'No answer');
+  assert.deepEqual(q.rows, [{ value: 'seat_comfort', text: 'Seat comfort' }]);
+  assert.equal(q.required, true);
+  assert.equal(q.layout, 'one-at-a-time');
+  assert.equal(q.randomizeRows, true);
+});
+
+void test('pasting a list adds rows, pasting a spreadsheet range fills columns too, and rows and columns swap', () => {
+  const card = matrixQuestion();
+  fireEvent.click(within(card).getByText('Add row'));
+  fireEvent.paste(within(card).getByLabelText('Question 3 row 1 label'), { clipboardData: { getData: () => 'Booking\nFood\nArrival' } });
+  toYaml();
+  assert.deepEqual(parseSurvey(yaml()).questions?.[2]?.rows, [
+    { value: 'booking', text: 'Booking' },
+    { value: 'food', text: 'Food' },
+    { value: 'arrival', text: 'Arrival' },
+  ]);
+  toForm();
+  const again = screen.getByRole('group', { name: 'Question 3' });
+  fireEvent.paste(within(again).getByLabelText('Question 3 row 1 label'), { clipboardData: { getData: () => '\tPhone\tLaptop\nEmail\tx\tx\nChat\t\tx' } });
+  fireEvent.click(within(again).getByText('Swap rows and columns'));
+  toYaml();
+  const q = parseSurvey(yaml()).questions?.[2];
+  assert.deepEqual(q?.rows, [{ value: 'phone', text: 'Phone' }, { value: 'laptop', text: 'Laptop' }]);
+  assert.deepEqual((q.answers ?? []).map((a) => (a as { text?: string }).text), ['Booking', 'Food', 'Arrival', 'Email', 'Chat']);
+});
+
+void test('a scale can be saved for other questions and is then shared', () => {
+  const card = matrixQuestion();
+  fireEvent.change(within(card).getByLabelText('Question 3 scale'), { target: { value: 'satisfaction-5' } });
+  fireEvent.click(within(card).getByText('Save this scale for other questions'));
+  fireEvent.change(within(card).getByLabelText('Question 3 new scale name'), { target: { value: 'Satisfaction' } });
+  fireEvent.click(within(card).getByText('Save scale'));
+  assert.ok(within(card).getByText(/Uses the survey's “satisfaction” scale/));
+  fireEvent.change(within(card).getByLabelText('Question 3 end label'), { target: { value: 'Love it' } });
+  toYaml();
+  const parsed = parseSurvey(yaml());
+  assert.deepEqual(parsed.scales, { satisfaction: { preset: 'satisfaction-5', endLabel: 'Love it' } });
+  assert.equal(parsed.questions?.[2]?.scale, 'satisfaction');
 });

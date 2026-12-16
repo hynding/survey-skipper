@@ -111,10 +111,54 @@ main:has(.builder) { max-width: 80rem; }
 .ranking li { display: flex; align-items: center; gap: 0.5rem; padding: 0.2rem 0; }
 .ranking li span { flex: 1; }
 .ranking li.unranked { color: var(--muted); }
-.matrix { border-collapse: collapse; width: 100%; display: block; overflow-x: auto; }
+.matrix-wrap { container-type: inline-size; }
+.matrix { border-collapse: collapse; width: 100%; }
+.layout-table { overflow-x: auto; }
 .matrix th, .matrix td { padding: 0.35rem 0.5rem; text-align: center; }
 .matrix tbody th { text-align: left; font-weight: normal; }
 .matrix tbody tr { border-top: 1px solid var(--line); }
+.matrix tbody tr:nth-child(odd) { background: color-mix(in srgb, var(--line) 30%, transparent); }
+.matrix th.opt-out, .matrix td.opt-out { border-left: 1px solid var(--line); }
+.matrix th.opt-out { color: var(--muted); font-weight: normal; }
+.matrix .scale-labels td { padding-bottom: 0; font-size: 0.8rem; color: var(--muted); }
+.matrix .scale-ends { display: flex; justify-content: space-between; gap: 0.5rem; }
+.matrix label.cell { position: relative; display: flex; align-items: center; justify-content: center; cursor: pointer; }
+.matrix .cell-label { display: none; flex-direction: column; align-items: center; font-size: 0.85rem; }
+.matrix .cell-label small, .matrix-step-options small { color: var(--muted); font-size: 0.7rem; }
+@container (max-width: 32rem) {
+  .layout-auto .matrix, .layout-auto .matrix tbody, .layout-auto .matrix tr, .layout-auto .matrix th, .layout-auto .matrix td { display: block; }
+  .layout-auto .matrix thead { display: none; }
+  .layout-auto .matrix tbody tr { display: flex; flex-wrap: wrap; gap: 0.35rem; padding: 0.6rem 0; background: none; }
+  .layout-auto .matrix tbody th { flex: 1 0 100%; font-weight: 600; padding: 0 0 0.2rem; }
+  .layout-auto .matrix td { flex: 1 1 2.75rem; padding: 0; }
+  .layout-auto .matrix td.opt-out { flex-basis: 100%; border-left: 0; padding: 0; }
+  .layout-auto .matrix label.cell { flex-direction: column; gap: 0.1rem; min-height: 2.75rem; border: 1px solid var(--line); border-radius: 0.5rem; padding: 0.35rem 0.25rem; }
+  .layout-auto .matrix label.cell:has(input:checked) { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); }
+  .layout-auto .matrix label.cell input { position: absolute; opacity: 0; pointer-events: none; }
+  .layout-auto .matrix label.cell:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .layout-auto .matrix .cell-label { display: flex; }
+}
+.layout-cards .matrix, .layout-cards .matrix tbody, .layout-cards .matrix tr, .layout-cards .matrix th, .layout-cards .matrix td { display: block; }
+.layout-cards .matrix thead { display: none; }
+.layout-cards .matrix tbody tr { display: flex; flex-wrap: wrap; gap: 0.35rem; padding: 0.6rem 0; background: none; }
+.layout-cards .matrix tbody th { flex: 1 0 100%; font-weight: 600; padding: 0 0 0.2rem; }
+.layout-cards .matrix td { flex: 1 1 2.75rem; padding: 0; }
+.layout-cards .matrix td.opt-out { flex-basis: 100%; border-left: 0; padding: 0; }
+.layout-cards .matrix label.cell { flex-direction: column; gap: 0.1rem; min-height: 2.75rem; border: 1px solid var(--line); border-radius: 0.5rem; padding: 0.35rem 0.25rem; }
+.layout-cards .matrix label.cell:has(input:checked) { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); }
+.layout-cards .matrix label.cell input { position: absolute; opacity: 0; pointer-events: none; }
+.layout-cards .matrix label.cell:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+.layout-cards .matrix .cell-label { display: flex; }
+.matrix-step-options { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.matrix-step-row { flex: 1 0 100%; font-weight: 600; }
+.matrix-step-options button { display: flex; flex-direction: column; align-items: center; min-width: 2.75rem; min-height: 2.75rem; border-radius: 0.5rem; border: 1px solid var(--line); background: var(--bg); color: var(--fg); font: inherit; padding: 0.35rem 0.6rem; }
+.matrix-step-options button[aria-checked='true'] { background: var(--accent); color: var(--card); border-color: var(--accent); }
+.matrix-step-options button[aria-checked='true'] small { color: inherit; }
+.matrix-step-options button.opt-out { flex-basis: 100%; }
+.matrix-step-nav { display: flex; justify-content: space-between; margin-top: 0.5rem; }
+.matrix-step-nav button { font: inherit; background: none; border: 0; color: var(--accent); cursor: pointer; padding: 0.25rem 0; }
+.matrix-step-nav button:disabled { color: var(--muted); cursor: default; }
+.rating .scale-ends { flex: 1 0 100%; display: flex; justify-content: space-between; font-size: 0.8rem; color: var(--muted); }
 main.embed { padding-top: 0.5rem; }
 .share { margin: 0.75rem 0; }
 .share summary { cursor: pointer; color: var(--accent); }
@@ -205,3 +249,19 @@ main.embed { padding-top: 0.5rem; }
 .cover-picker details { margin-bottom: 0.5rem; }
 .cover-picker summary { cursor: pointer; font-size: 0.85rem; color: var(--accent); margin-bottom: 0.4rem; }
 .cover-own { display: grid; gap: 0.4rem; }
+.matrix-editor .grid { margin-bottom: 0.5rem; }
+.matrix-grid-editor { overflow-x: auto; margin: 0.5rem 0; }
+.matrix-grid-editor table { border-collapse: collapse; }
+.matrix-grid-editor th, .matrix-grid-editor td { padding: 0.2rem; text-align: center; vertical-align: middle; }
+.matrix-grid-editor thead th { min-width: 3.25rem; }
+.matrix-grid-editor thead th:has(button:only-child) { min-width: 0; }
+.matrix-grid-editor tbody th { min-width: 9rem; }
+.matrix-grid-editor td[aria-hidden] { color: var(--muted); }
+.matrix-grid-editor th.opt-out { color: var(--muted); font-weight: normal; font-size: 0.85rem; }
+.matrix-grid-editor .value { margin-top: 0.2rem; font-size: 0.8rem !important; }
+.matrix-grid-editor thead th button { margin-top: 0.2rem; padding: 0.1rem 0.4rem; }
+.matrix-grid-editor .row-actions { white-space: nowrap; }
+.matrix-grid-editor .row-actions button { padding: 0.15rem 0.4rem; }
+.matrix-preview { margin-top: 0.5rem; }
+.matrix-preview summary { cursor: pointer; color: var(--accent); }
+.matrix-preview.narrow .matrix-wrap, .matrix-preview.narrow .matrix-step { max-width: 22rem; }

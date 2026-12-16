@@ -250,7 +250,7 @@ None of these needs a breaking change. Each item ships as its own PR and is merg
 | UI4 | ✅ Built (`apps/web` 0.8). **Form editor in the builder.** A Form / YAML toggle: the form edits settings, questions, options, `showIf` / `skipIf` and branching rules on the same survey as the YAML view, and switching is blocked while either side has an error. | web | M |
 | ST1 | ✅ Built (core 3.16, yaml 0.9, react 0.4, server 0.10, `apps/web` 0.10). **Choose-your-own-adventure stories with media.** Choice routes (`goTo` / `end` on answer options), `media` on questions, options and endings, `endings` content, `mode: story`, and a story layout in the web app. See section 8. | core, yaml, react, server, web | M |
 | CV1 | ✅ Built (core 3.17, yaml 0.10, server 0.11, `apps/web` 0.11). **Fun cover pictures.** `cover` on the definition (`{ illustration }` or `{ src, alt }`), thirteen built-in illustrations, suggestions from the survey's topic, covers on the home page cards and the first page, and a cover picker in the builder form. Steve asked 2026-12-16. | core, yaml, server, web | S |
-| MX0 | 📝 Planned, not built. **Matrix and table questions.** Cell types beyond one radio per row, opt-out columns, scale presets and labels, side-by-side scales, row logic and follow-ups, phone layouts, and a table editor in the builder. See section 9. | core, yaml, react, server, web | L |
+| MX0 | 🚧 Being built (MX1, MX2, MX3, MX7 done: core 3.18, yaml 0.11, react 0.5, server 0.12, `apps/web` 0.12). **Matrix and table questions.** Cell types beyond one radio per row, opt-out columns, scale presets and labels, side-by-side scales, row logic and follow-ups, phone layouts, and a table editor in the builder. See section 9. | core, yaml, react, server, web | L |
 
 ## 8. Choose-your-own-adventure stories (planned and built 2026-12-16)
 
@@ -393,13 +393,13 @@ The aim is that the flight example takes under a minute in the form, with no YAM
 
 | ID | Feature | Packages | Size |
 | --- | --- | --- | --- |
-| MX1 | Scale labels (`startLabel` / `endLabel` / `midLabel`), `optOut` columns, numeric `scale` with `from` / `to`, presets, `randomizeRows`, `validation.minRows`; the flight example as a demo sample. | core, yaml, web | M |
-| MX2 | Builder table editor: kind gallery, scale menu, in-place editing, paste, swap, plain-word toggles. | web | M |
-| MX3 | Phone layouts (`layout: auto / cards / one-at-a-time`) and keyboard / screen-reader pass on every grid. | web, react | S |
+| MX1 | ✅ Built. Scale labels (`startLabel` / `endLabel` / `midLabel`), `optOut` columns, numeric `scale` with `from` / `to`, presets, `randomizeRows`, `validation.minRows`; the flight example as a demo sample. | core, yaml, web | M |
+| MX2 | ✅ Built (the kind gallery comes with MX4, when there is more than one kind). Builder table editor: kind gallery, scale menu, in-place editing, paste, swap, plain-word toggles. | web | M |
+| MX3 | ✅ Built. Phone layouts (`layout: auto / cards / one-at-a-time`) and keyboard / screen-reader pass on every grid. | web, react | S |
 | MX4 | `cell: checkbox` and `cell: select`, `exclusive` columns. | core, yaml, web | M |
 | MX5 | Row logic and follow-ups: row `showIf`, `rowsFrom`, `where` on `rowsFrom` / `answersFrom`, the `rows` operator, row rules in the builder. | core, yaml, web | M |
 | MX6 | Analytics: per-row mean / top-box / opt-out, Likert chart and heat map in Results, CSV columns for the new shapes. | core, web | M |
-| MX7 | Reusable `scales` at definition level, shared by matrix, single and rating questions. | core, yaml, web | S |
+| MX7 | ✅ Built. Reusable `scales` at definition level, shared by matrix, single and rating questions. | core, yaml, web | S |
 | MX8 | Side-by-side `groups`, `cell: text / number` input grids, constant sum (`validation.sum`), `uniqueColumns`, bipolar `endText`. | core, yaml, web | L |
 
 MX1 to MX3 cover the example end to end; MX4 to MX6 cover most other surveys; MX7 and MX8 are for heavier research

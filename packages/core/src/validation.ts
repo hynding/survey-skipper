@@ -14,6 +14,7 @@ export type ValidationCode =
   | 'minSelected'
   | 'maxSelected'
   | 'duplicate'
+  | 'minRows'
   | 'custom';
 
 export interface ValidationError {
@@ -29,12 +30,14 @@ const DATE = /^\d{4}-\d{2}-\d{2}$/;
  * Checks an answer against the question's `type`, `required` flag, answer options and `validation` rules.
  * Returns an empty list when the answer is acceptable. A missing answer only fails when the question is required.
  * Pass `options` to check choices against them instead of the question's own `answers`, as sessions do for
- * carried-forward options. Without `options`, choices on a question with `answersFrom` are not checked.
+ * carried-forward options. Without `options`, choices on a question with `answersFrom` are not checked. Pass `rows` to
+ * check a matrix answer against the rows the respondent was shown instead of the question's own `rows`.
  */
 export function validateAnswer(
   question: Question,
   input: Answer | AnswerInput | null | undefined,
   options?: Answer[],
+  rows?: Answer[],
 ): ValidationError[] {
   const answer = input ? Answer.from(input) : undefined;
   if (!answer?.isValid()) {
@@ -49,7 +52,7 @@ export function validateAnswer(
     return [...checkRanking(question, answer.value as ScalarValue[], choices), ...checkCustom(question, answer.value)];
   }
   if (question.type === 'matrix') {
-    return [...checkMatrix(question, answer.value as MatrixValue, choices), ...checkCustom(question, answer.value)];
+    return [...checkMatrix(question, answer.value as MatrixValue, choices, rows ?? question.rows ?? []), ...checkCustom(question, answer.value)];
   }
   const optionErrors = options === undefined && question.answersFrom ? [] : checkOptions(question, answer, choices);
   return [...optionErrors, ...checkRules(question, answer.value), ...checkCustom(question, answer.value)];
@@ -120,8 +123,8 @@ function checkRanking(question: Question, value: ScalarValue[], choices: Answer[
   return [];
 }
 
-function checkMatrix(question: Question, value: MatrixValue, columns: Answer[]): ValidationError[] {
-  const rows = (question.rows ?? []).map((r) => valueKey(r.value));
+function checkMatrix(question: Question, value: MatrixValue, columns: Answer[], shownRows: Answer[]): ValidationError[] {
+  const rows = shownRows.map((r) => valueKey(r.value));
   const unknownRows = Object.keys(value).filter((row) => !rows.includes(row));
   if (unknownRows.length > 0) {
     return [error('option', `Not one of the rows: ${unknownRows.join(', ')}`)];
@@ -134,6 +137,10 @@ function checkMatrix(question: Question, value: MatrixValue, columns: Answer[]):
   const missing = rows.filter((row) => !(row in value));
   if (question.required && missing.length > 0) {
     return [error('required', `Answer every row (missing: ${missing.join(', ')})`)];
+  }
+  const minRows = Math.min(question.validation.minRows ?? 0, rows.length);
+  if (rows.length - missing.length < minRows) {
+    return [error('minRows', `Answer at least ${String(minRows)} ${minRows === 1 ? 'row' : 'rows'}`)];
   }
   return [];
 }

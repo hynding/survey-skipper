@@ -4,6 +4,7 @@ export { Question } from './question.js';
 export type {
   AnswersFrom,
   BuiltInQuestionType,
+  MatrixLayout,
   QuestionId,
   QuestionInput,
   QuestionTranslation,
@@ -25,6 +26,8 @@ export type {
   SurveyStatus,
 } from './definition.js';
 export { isSafeMediaSource, mediaType } from './media.js';
+export { isScalePreset, OPT_OUT_VALUE, optOutAnswer, SCALE_PRESETS, scaleAnswers } from './scales.js';
+export type { Scale, ScaleLabels, ScalePreset } from './scales.js';
 export type { MediaItem, MediaType } from './media.js';
 export { SurveySession } from './session.js';
 export type {

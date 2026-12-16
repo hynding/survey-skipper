@@ -69,13 +69,16 @@ Every field is optional except a question's `id`. Each is covered in the section
 | `keepAbandonedAnswers` | `false` discards answers on a route the respondent left (default: keep them). |
 | `mode` | `story` presents the survey as a choose-your-own-adventure (see Stories and media). |
 | `endings` | Title, text and media for each named ending. |
+| `scales` | Named scales that questions share with `scale: <name>`. |
 | `answerMap`, `customKey` | The older value-based branching (see More). |
 
 | Question field | What it does |
 | --- | --- |
 | `id`, `text` | Identity and text, which can include `{{...}}` placeholders. |
 | `type`, `required`, `validation` | Expected answer and checks. |
-| `answers`, `rows` | Answer options (`value`, plus optional `text`, `score`, `fixed`, `isCustom` for a free-text "Other" option, `media`, and `goTo` / `end` to route on that choice), and matrix rows. |
+| `answers`, `rows` | Answer options (`value`, plus optional `text`, `score`, `fixed`, `isCustom` for a free-text "Other" option, `optOut` for a "No answer" choice, `media`, and `goTo` / `end` to route on that choice), and matrix rows. |
+| `scale`, `optOut` | Answer options (matrix columns) as a scale instead of a list: a preset, numbers `from`..`to`, or the name of one of the definition's `scales`, with `startLabel` / `midLabel` / `endLabel`. `optOut: "No answer"` adds an opt-out column. See Matrix and table questions. |
+| `randomizeRows`, `layout` | Matrix questions: shuffle the rows; how apps lay them out (`auto`, `table`, `cards`, `one-at-a-time`). |
 | `media` | Images, video or audio shown with the question. |
 | `answersFrom` | Carry options forward from an earlier question. |
 | `randomize` | Shuffle the answer options. |
@@ -128,7 +131,7 @@ Give a question a `type` to say what answer it expects, mark it `required`, and 
 | `date` | `YYYY-MM-DD` | `min`, `max` as dates |
 | `boolean` | `true` or `false` | |
 | `ranking` | The answer options as a list, most preferred first, each once | `maxSelected` to rank only the top few |
-| `matrix` | `{ [row]: column }`: one answer option (column) for each of the question's `rows` | `required` means every row |
+| `matrix` | `{ [row]: column }`: one answer option (column) for each of the question's `rows` | `required` means every row; `minRows` asks for at least that many |
 
 ```ts
 const result = session.answer({ value: 130 }); // the current question is { type: 'number', validation: { max: 120 } }
@@ -140,7 +143,7 @@ result; // => { ok: false, errors: [{ code: 'max', message: 'Must be at most 120
 - `session.validate(question?)` checks the stored answer, which reports `required` for a missing one.
 - `validateAnswer(question, answer)` is the same check as a standalone function.
 - Error codes: `required`, `type`, `option`, `min`, `max`, `minLength`, `maxLength`, `pattern`, `minSelected`,
-  `maxSelected`, `duplicate`. Messages are plain English defaults; map codes to your own text as needed.
+  `maxSelected`, `duplicate`, `minRows`. Messages are plain English defaults; map codes to your own text as needed.
 - Answers keep their types: booleans stay `true`/`false` (2.x and 3.0 stored them as `1`/`0`), and multiple-choice
   answers are lists, which rules can test with `{ "in": ["dog", { "var": "answer" }] }`. In the answer map, a list
   answer's key is its values joined with `,`.
@@ -152,6 +155,34 @@ result; // => { ok: false, errors: [{ code: 'max', message: 'Must be at most 120
 { id: 'grid', type: 'matrix', rows: [{ value: 'food' }, { value: 'service' }],
   answers: [{ value: 1, text: 'Bad' }, { value: 2, text: 'OK' }, { value: 3, text: 'Great' }] }
 ```
+
+### Matrix and table questions
+
+A matrix question's columns can be a **scale** instead of a written list. The scale makes the columns only when the
+question has no `answers` of its own, and `toJSON()` / YAML leave those columns out, so the saved survey stays short.
+
+```yaml
+- id: flight
+  type: matrix
+  text: Please rate the following aspects of your flight.
+  scale: { preset: numeric, from: 1, to: 5, startLabel: Very bad, endLabel: Very good }
+  optOut: No answer          # an extra column (value "na"), set apart, scoring nothing
+  rows: [{ value: booking, text: Booking }, { value: food, text: Food }]
+  randomizeRows: true        # shuffled once per session; rows marked fixed stay put
+  validation: { minRows: 1 } # or required: true for every row
+  layout: auto               # auto | table | cards | one-at-a-time (a hint for apps)
+```
+
+- Presets (`SCALE_PRESETS`): `agree-5`, `agree-7`, `satisfaction-5`, `quality-5`, `importance-5`, `frequency-5`,
+  `likelihood-5` (values 1 to n, so means and rules work), `yes-no-unsure`, and `numeric` (`from`, `to`, `step`).
+- `scales` on the definition names scales that several questions share: `scale: agree` with
+  `scales: { agree: { preset: agree-5, optOut: Not sure } }`. A named scale may also list its own `answers`.
+- Columns with `optOut: true` (or made by `optOut`) score nothing. Matrix answers score the picked column's `score` in
+  each row.
+- `session.getRows(q)` gives the rows in this respondent's order, `session.getRowText(row, q)` and
+  `session.getScaleLabels(q)` their text in the session's locale (`translations.<locale>.rows` and `.scale`).
+- `question.ownAnswers()` is the written-out options without the ones a scale made; `scaleAnswers(scale)` gives a
+  scale's options. Lint reports `unknown-scale` (a missing named scale or preset) and `scale-shape`.
 
 ### Pages, piped text and events
 

@@ -36,7 +36,7 @@ void test('every sample survey lints clean', () => {
 
 void test('the demo API lists the samples and branches without a server', async () => {
   const api = createDemoApi(memoryStorage());
-  assert.deepEqual((await api.listDefinitions()).map((d) => d.id).sort(), ['coffee', 'feedback', 'lighthouse', 'quiz']);
+  assert.deepEqual((await api.listDefinitions()).map((d) => d.id).sort(), ['coffee', 'feedback', 'flight', 'lighthouse', 'quiz']);
 
   // Coffee: a "no" skips the coffee questions, and "neither" ends the survey early.
   let view = await api.startSession('coffee');
@@ -77,12 +77,12 @@ void test('demo data is kept in storage, and reset brings the samples back', asy
   await first.startSession('mine');
 
   const again = createDemoApi(storage);
-  assert.deepEqual((await again.listDefinitions()).map((d) => d.id).sort(), ['coffee', 'feedback', 'lighthouse', 'mine', 'quiz']);
+  assert.deepEqual((await again.listDefinitions()).map((d) => d.id).sort(), ['coffee', 'feedback', 'flight', 'lighthouse', 'mine', 'quiz']);
 
   resetDemo(storage);
   assert.deepEqual([...storage.map.keys()], ['other-app']);
   const fresh = createDemoApi(storage);
-  assert.deepEqual((await fresh.listDefinitions()).map((d) => d.id).sort(), ['coffee', 'feedback', 'lighthouse', 'quiz']);
+  assert.deepEqual((await fresh.listDefinitions()).map((d) => d.id).sort(), ['coffee', 'feedback', 'flight', 'lighthouse', 'quiz']);
   assert.ok([...storage.map.keys()].some((k) => k.startsWith(DEMO_PREFIX)));
 });
 
@@ -91,12 +91,12 @@ void test('samples added in a later release reach browsers seeded before, but de
   // A browser seeded before the demo kept its list of samples: only the seeded marker is there.
   storage.setItem(`${DEMO_PREFIX}seeded`, '2026-11-24T00:00:00.000Z');
   const api = createDemoApi(storage);
-  assert.deepEqual((await api.listDefinitions()).map((d) => d.id), ['lighthouse']);
-  assert.deepEqual(JSON.parse(storage.getItem(`${DEMO_PREFIX}samples`) ?? '[]'), ['coffee', 'feedback', 'quiz', 'lighthouse']);
+  assert.deepEqual((await api.listDefinitions()).map((d) => d.id).sort(), ['flight', 'lighthouse']);
+  assert.deepEqual(JSON.parse(storage.getItem(`${DEMO_PREFIX}samples`) ?? '[]'), ['coffee', 'feedback', 'quiz', 'lighthouse', 'flight']);
 
   // A sample already on the list is not added again, for example after the visitor removed it.
   const other = memoryStorage();
-  other.setItem(`${DEMO_PREFIX}samples`, JSON.stringify(['coffee', 'feedback', 'quiz', 'lighthouse']));
+  other.setItem(`${DEMO_PREFIX}samples`, JSON.stringify(['coffee', 'feedback', 'quiz', 'lighthouse', 'flight']));
   assert.deepEqual(await createDemoApi(other).listDefinitions(), []);
 });
 
@@ -167,4 +167,19 @@ void test('the header shows the logo mark and an icon beside each navigation lin
   assert.equal(screen.getByRole('link', { name: 'Surveys' }).getAttribute('aria-current'), null);
   assert.equal(container.querySelectorAll('header svg').length, 3);
   window.location.hash = '';
+});
+
+void test('the flight sample rates a grid on a 1 to 5 scale with a No answer column, and asks why only for low ratings', async () => {
+  const api = createDemoApi(memoryStorage());
+  let view = await api.startSession('flight');
+  assert.equal(view.question?.id, 'rate');
+  assert.deepEqual(view.question.scaleLabels, { startLabel: 'Very bad', endLabel: 'Very good' });
+  assert.deepEqual(view.question.answers?.map((a) => (a as { value?: unknown }).value), [1, 2, 3, 4, 5, 'na']);
+  view = await api.answer(view.sessionId, 'rate', { booking: 4, seat: 4, staff: 'na', food: 2, arrival: 5 });
+  view = await api.next(view.sessionId);
+  assert.equal(view.question?.id, 'statements');
+  assert.equal(view.question.answers?.length, 5);
+  view = await api.answer(view.sessionId, 'statements', { again: 4, value: 3 });
+  view = await api.next(view.sessionId);
+  assert.equal(view.question?.id, 'why');
 });

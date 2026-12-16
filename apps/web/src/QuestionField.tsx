@@ -1,5 +1,6 @@
 import type { AnswerValue, MediaItem, ScalarValue, ValidationError } from 'survey-skipper';
 import type { QuestionView } from './api';
+import { MatrixField } from './MatrixField';
 import { Media, MediaList } from './Media';
 
 export interface QuestionFieldProps {
@@ -152,39 +153,9 @@ export function QuestionField({ question, value, onChange, errors = [], restored
       );
       break;
     }
-    case 'matrix': {
-      const rows = options(question.rows).map((row) => ({ value: String(row.value), label: row.label }));
-      const picked = value !== undefined && typeof value === 'object' && !Array.isArray(value) ? value : {};
-      input = (
-        <table className="matrix" aria-labelledby={`${id}-label`} aria-describedby={described}>
-          <thead>
-            <tr>
-              <td />
-              {opts.map((o) => <th key={String(o.value)} scope="col">{o.label}</th>)}
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((row) => (
-              <tr key={row.value}>
-                <th scope="row">{row.label}</th>
-                {opts.map((o) => (
-                  <td key={String(o.value)}>
-                    <input
-                      type="radio"
-                      name={`${id}-${row.value}`}
-                      aria-label={`${row.label}: ${o.label}`}
-                      checked={picked[row.value] === o.value}
-                      onChange={() => { onChange({ ...picked, [row.value]: o.value }); }}
-                    />
-                  </td>
-                ))}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      );
+    case 'matrix':
+      input = <MatrixField question={question} value={value} onChange={onChange} labelledBy={`${id}-label`} describedBy={described} />;
       break;
-    }
     case 'boolean':
       input = (
         <div role="radiogroup" aria-labelledby={`${id}-label`} aria-describedby={described}>
@@ -208,6 +179,13 @@ export function QuestionField({ question, value, onChange, errors = [], restored
               {n}
             </button>
           ))}
+          {question.scaleLabels ? (
+            <span className="scale-ends" aria-hidden="true">
+              <span>{question.scaleLabels.startLabel}</span>
+              <span>{question.scaleLabels.midLabel}</span>
+              <span>{question.scaleLabels.endLabel}</span>
+            </span>
+          ) : null}
         </div>
       );
       break;

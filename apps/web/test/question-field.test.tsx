@@ -94,3 +94,53 @@ void test('in story mode a choice is a button that picks and moves on, and a pas
   assert.ok(screen.getByText('Once upon a time.'));
   assert.equal(container.querySelector('input, textarea, button'), null);
 });
+
+const flight = {
+  id: 'flight',
+  type: 'matrix',
+  displayText: 'Please rate the following aspects of your flight.',
+  rows: [{ value: 'booking', text: 'Booking' }, { value: 'food', text: 'Food' }],
+  answers: [1, 2, 3, 4, 5].map((n) => ({ value: n, text: String(n) })).concat([{ value: 'na' as never, text: 'No answer', optOut: true } as never]),
+  scaleLabels: { startLabel: 'Very bad', endLabel: 'Very good' },
+};
+
+void test('a scaled matrix shows its end labels, names cells with them, and sets the opt-out column apart', () => {
+  let value: AnswerValue | undefined;
+  const { container } = render(<QuestionField question={flight} value={value} onChange={(v) => { value = v; }} />);
+  assert.ok(screen.getAllByText('Very bad').length > 0);
+  assert.ok(screen.getAllByText('Very good').length > 0);
+  fireEvent.click(screen.getByLabelText('Booking: 1, Very bad'));
+  assert.deepEqual(value, { booking: 1 });
+  fireEvent.click(screen.getByLabelText('Food: No answer'));
+  assert.deepEqual(value, { food: 'na' });
+  assert.equal(container.querySelectorAll('th.opt-out').length, 1);
+  assert.ok(container.querySelector('.matrix-wrap.layout-auto'));
+});
+
+void test('a one-row-at-a-time matrix moves to the next row after each pick', () => {
+  let value: AnswerValue | undefined;
+  const question = { ...flight, layout: 'one-at-a-time' as const };
+  const { rerender } = render(<QuestionField question={question} value={value} onChange={(v) => { value = v; }} />);
+  assert.ok(screen.getByText('1 of 2'));
+  const booking = screen.getByRole('radiogroup', { name: 'Booking' });
+  assert.ok(booking);
+  fireEvent.click(screen.getByRole('radio', { name: '5, Very good' }));
+  assert.deepEqual(value, { booking: 5 });
+  rerender(<QuestionField question={question} value={value} onChange={(v) => { value = v; }} />);
+  assert.ok(screen.getByText('2 of 2'));
+  assert.ok(screen.getByRole('radiogroup', { name: 'Food' }));
+  fireEvent.click(screen.getByText('Previous row'));
+  assert.equal(screen.getByRole('radio', { name: '5, Very good' }).getAttribute('aria-checked'), 'true');
+});
+
+void test('a rating question shows its scale labels', () => {
+  render(
+    <QuestionField
+      question={{ id: 'r', type: 'rating', displayText: 'How was it?', scaleLabels: { startLabel: 'Awful', endLabel: 'Superb' } }}
+      value={undefined}
+      onChange={() => undefined}
+    />,
+  );
+  assert.ok(screen.getByText('Awful'));
+  assert.ok(screen.getByText('Superb'));
+});
