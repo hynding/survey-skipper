@@ -31,7 +31,7 @@ export function loadSurvey(text: string): SurveyDefinition {
 
 /**
  * Writes a survey definition (metadata, cover, questions, answer options, rules, `showIf` / `skipIf`, media, endings and
- * answer map) as
+ * answer map, scales) as
  * YAML. Given a session, writes its definition; respondent state such as answers, history and context is left out.
  */
 export function stringifySurvey(survey: SurveyDefinition | SurveySession | SurveyDefinitionInput): string {
@@ -55,6 +55,7 @@ export function stringifySurvey(survey: SurveyDefinition | SurveySession | Surve
     quotas: s.quotas.length > 0 ? s.quotas : undefined,
     mode: s.mode,
     endings: Object.keys(s.endings).length > 0 ? s.endings : undefined,
+    scales: Object.keys(s.scales).length > 0 ? s.scales : undefined,
     questions: s.questions.map(questionDefinition),
     answerMap: Object.keys(s.answerMap).length > 0 ? s.answerMap : undefined,
   });
@@ -66,10 +67,14 @@ function questionDefinition(q: Question): Record<string, unknown> {
     id: q.id,
     text: q.text,
     media: q.media?.length ? q.media : undefined,
-    answers: q.answers.length > 0 ? q.answers.map(answerDefinition) : undefined,
+    scale: q.scale,
+    optOut: q.optOut,
+    answers: q.ownAnswers().length > 0 ? q.ownAnswers().map(answerDefinition) : undefined,
     answersFrom: q.answersFrom,
     rows: q.rows?.length ? q.rows.map(answerDefinition) : undefined,
     randomize: q.randomize ? true : undefined,
+    randomizeRows: q.randomizeRows ? true : undefined,
+    layout: q.layout,
     type: q.type,
     section: q.section,
     required: q.required ? true : undefined,
@@ -91,6 +96,7 @@ function answerDefinition(a: Answer): Record<string, unknown> {
     media: a.media,
     goTo: a.goTo,
     end: a.end,
+    optOut: a.optOut ? true : undefined,
   });
 }
 

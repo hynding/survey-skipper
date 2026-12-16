@@ -185,6 +185,13 @@
         },
         "additionalProperties": false
       }
+    },
+    "scales": {
+      "type": "object",
+      "description": "Named scales that questions share with scale: <name>.",
+      "additionalProperties": {
+        "$ref": "#/$defs/scale"
+      }
     }
   },
   "additionalProperties": false,
@@ -268,6 +275,10 @@
           "type": "string",
           "minLength": 1,
           "description": "Picking this option finishes the survey on this named ending."
+        },
+        "optOut": {
+          "type": "boolean",
+          "description": "An opt-out choice such as No answer: set apart, scoring nothing, left out of means."
         }
       },
       "additionalProperties": false
@@ -419,6 +430,10 @@
                 },
                 "additionalProperties": false
               }
+            },
+            "minRows": {
+              "type": "integer",
+              "minimum": 0
             }
           },
           "additionalProperties": false
@@ -436,6 +451,27 @@
                 "additionalProperties": {
                   "type": "string"
                 }
+              },
+              "rows": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "string"
+                }
+              },
+              "scale": {
+                "type": "object",
+                "properties": {
+                  "startLabel": {
+                    "type": "string"
+                  },
+                  "midLabel": {
+                    "type": "string"
+                  },
+                  "endLabel": {
+                    "type": "string"
+                  }
+                },
+                "additionalProperties": false
               }
             },
             "additionalProperties": false
@@ -475,6 +511,35 @@
         "media": {
           "$ref": "#/$defs/mediaList",
           "description": "Images, video or audio shown with the question."
+        },
+        "scale": {
+          "description": "A scale, or the name of one of the definition's scales.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/scale"
+            },
+            {
+              "type": "string",
+              "minLength": 1
+            }
+          ]
+        },
+        "optOut": {
+          "type": "string",
+          "description": "Adds an opt-out option with this label, such as No answer (value na)."
+        },
+        "randomizeRows": {
+          "type": "boolean",
+          "description": "Shuffle a matrix question's rows, once per session."
+        },
+        "layout": {
+          "enum": [
+            "auto",
+            "table",
+            "cards",
+            "one-at-a-time"
+          ],
+          "description": "How apps lay out a matrix question. Unset behaves like auto."
         }
       },
       "additionalProperties": false
@@ -529,6 +594,55 @@
           }
         }
       ]
+    },
+    "scale": {
+      "type": "object",
+      "description": "Answer options (matrix columns) described as a scale. Used only when the question has no answers of its own.",
+      "properties": {
+        "preset": {
+          "enum": [
+            "agree-5",
+            "agree-7",
+            "satisfaction-5",
+            "quality-5",
+            "importance-5",
+            "frequency-5",
+            "likelihood-5",
+            "yes-no-unsure",
+            "numeric"
+          ]
+        },
+        "from": {
+          "type": "number"
+        },
+        "to": {
+          "type": "number"
+        },
+        "step": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "answers": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/answer"
+          }
+        },
+        "startLabel": {
+          "type": "string"
+        },
+        "midLabel": {
+          "type": "string"
+        },
+        "endLabel": {
+          "type": "string"
+        },
+        "optOut": {
+          "type": "string",
+          "description": "Adds an opt-out column with this label (value na)."
+        }
+      },
+      "additionalProperties": false
     }
   }
 }

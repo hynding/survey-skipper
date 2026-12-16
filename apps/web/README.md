@@ -17,12 +17,20 @@ React 19), not published to npm.
 - Write the survey in YAML: questions, types, validation, translations and JsonLogic `rules`, `showIf` and `skipIf`.
 - Or switch to the **Form** view: survey settings (id, title, description, cover picture, mode, status, opening window, response cap, abandoned
   answers), then a card per question with its id, type, text, media (source and alt text), section, required flag,
-  answer options (value, label, score, where the option leads, image, shuffle), matrix rows, `showIf` / `skipIf` and
+  answer options (value, label, score, where the option leads, image, shuffle), a table editor for matrix questions, `showIf` / `skipIf` and
   branching rules, and an **Endings** card for each named ending's title, text and media. Simple answer comparisons (`answer < 18`)
   get an operator menu and a value box; any other condition is edited as JsonLogic JSON, applied once it parses.
   Questions can be added, moved and removed (the trash button asks first, and says what will be deleted and how
   many rules on other questions go to the question). In the form view, clicking a question in the **Graph** (or
   Enter on it) scrolls to its card.
+- Matrix questions are edited as the table itself: pick a **Scale** (agreement, satisfaction, quality, importance,
+  frequency, likelihood, yes / no / not sure, numbers from … to, one of the survey's saved scales, or custom columns),
+  type start and end labels, switch on a **No answer** column, and edit row and column labels in place. Enter adds a
+  row, pasting a list adds a row per line, and pasting a spreadsheet range fills the columns from its first line and
+  rows from its first column. **Swap rows and columns**, move and remove rows, **Respondents answer** (any rows, at
+  least some, every row), **On phones** (table or cards, always cards, one row at a time), **Shuffle rows**, **Save
+  this scale for other questions**, and a **Preview** at full or phone width. Values are made from the labels; **Show
+  values and scores** edits them.
 - Both views edit the same survey. The form reads the YAML when you switch to it and writes YAML back on every
   change, so the lint results, graph and preview follow either view. Switching to the form is blocked, with the
   parse error shown, while the YAML doesn't parse. Fields the form has no controls for (translations, validation,
@@ -70,7 +78,8 @@ but stable pick based on their id. To add an illustration, add an entry to `ILLU
 
 ## Respondent app (`#/s/<id>`)
 
-- Every built-in question type: single and multi choice, text, number, rating, date, yes/no, ranking (move options up and down) and matrix (a radio grid).
+- Every built-in question type: single and multi choice, text, number, rating, date, yes/no, ranking (move options up and down) and matrix (a radio grid with the scale's end labels and an opt-out column set apart, shown as one card per row
+  when the screen is narrow, or one row at a time).
 - Validation errors from the server, shown next to each question.
 - Back, a progress bar, and resume after a reload. The session id is kept in `localStorage`.
 - If the respondent changes an earlier answer and later comes back to a question they had answered on the old path,

@@ -7,6 +7,7 @@ import {
   type AnswerValue,
   type EndingContent,
   type Question,
+  type ScaleLabels,
   type SessionJSON,
   type SessionOptions,
   type SessionState,
@@ -57,6 +58,10 @@ export interface UseSurveyResult {
   textOf: (question: Question) => string;
   /** The question's answer options in the order this respondent sees them (shuffled when it has `randomize`). */
   optionsOf: (question: Question) => Answer[];
+  /** A matrix question's rows in the order this respondent sees them (shuffled when it has `randomizeRows`). */
+  rowsOf: (question: Question) => Answer[];
+  /** The labels at the ends and middle of the question's scale, in the session's locale. */
+  scaleLabelsOf: (question: Question) => ScaleLabels;
   setContext: (context: Record<string, unknown>) => void;
 }
 
@@ -189,6 +194,8 @@ export function useSurvey(
       endingContent: session.getEnding(),
       textOf: (q: Question) => session.getQuestionText(q),
       optionsOf: (q: Question) => session.getOptions(q),
+      rowsOf: (q: Question) => session.getRows(q),
+      scaleLabelsOf: (q: Question) => session.getScaleLabels(q),
       setContext,
     };
     // `snapshot` changes whenever the session does.

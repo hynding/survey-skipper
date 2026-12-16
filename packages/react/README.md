@@ -68,6 +68,8 @@ It returns:
 | `endingContent` | The ending's `{ name, title?, text?, media? }` from the definition's `endings` (`session.getEnding()`), once finished on a named ending. |
 | `textOf(question)` | The question's text in the session's locale, with placeholders filled in. |
 | `optionsOf(question)` | The answer options in this respondent's order (shuffled when the question has `randomize`). |
+| `rowsOf(question)` | A matrix question's rows in this respondent's order (shuffled when it has `randomizeRows`). |
+| `scaleLabelsOf(question)` | The scale's `startLabel` / `midLabel` / `endLabel` in the session's locale. |
 | `setContext(context)` | Replaces the context and re-renders. |
 | `session` | The underlying `SurveySession`. |
 

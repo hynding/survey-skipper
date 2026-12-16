@@ -10,7 +10,8 @@ export interface Score {
 
 /**
  * Adds up the `score` of the options picked in `answers`: one option for single answers, every picked option for
- * list answers. Answers that match no option score their question's custom option, if it has a score.
+ * list answers, and the column picked in each row for matrix answers. Answers that match no option score their
+ * question's custom option, if it has a score. Opt-out options (`optOut`) score nothing.
  */
 export function scoreAnswers(
   definition: SurveyDefinition,
@@ -20,15 +21,16 @@ export function scoreAnswers(
   for (const question of definition.questions) {
     const answer = answers[String(question.id)];
     const value = answer?.value;
-    if (value === undefined || value === null || value === '' || isMatrix(value)) {
+    if (value === undefined || value === null || value === '') {
       continue;
     }
-    const scored = question.answers.filter((a) => a.score !== undefined);
+    const scored = question.answers.filter((a) => a.score !== undefined && !a.optOut);
     if (scored.length === 0) {
       continue;
     }
     let points = 0;
-    for (const item of Array.isArray(value) ? value : [value]) {
+    const items = isMatrix(value) ? Object.values(value) : Array.isArray(value) ? value : [value];
+    for (const item of items) {
       const option = scored.find((a) => !a.isCustom && valueKey(a.value) === String(item)) ?? scored.find((a) => a.isCustom);
       points += option?.score ?? 0;
     }
@@ -39,3 +41,4 @@ export function scoreAnswers(
   }
   return result;
 }
+

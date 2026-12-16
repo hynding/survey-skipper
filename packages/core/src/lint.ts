@@ -3,8 +3,9 @@ import type { SurveyDefinition } from './definition.js';
 import { getEdges } from './graph.js';
 import { isSafeMediaSource, type MediaItem } from './media.js';
 import { getValidator, isKnownType } from './plugins.js';
-import type { QuestionId } from './question.js';
+import type { Question, QuestionId } from './question.js';
 import type { Condition } from './rules.js';
+import { isScalePreset, scaleAnswers } from './scales.js';
 import { isNil } from './utils.js';
 
 export type LintCode =
@@ -22,7 +23,9 @@ export type LintCode =
   | 'quota-limit'
   | 'unsafe-media'
   | 'unknown-ending'
-  | 'cover-shape';
+  | 'cover-shape'
+  | 'unknown-scale'
+  | 'scale-shape';
 
 export interface LintIssue {
   severity: 'error' | 'warning';
@@ -101,6 +104,7 @@ export function lintDefinition(definition: SurveyDefinition): LintIssue[] {
       checkMedia(option.media ? [option.media] : undefined, where, q.id, issues);
     });
     checkMedia(q.media, `"${String(q.id)}"`, q.id, issues);
+    checkScale(definition, q, issues);
     if (q.type === 'matrix' && (q.rows ?? []).length === 0) {
       issues.push({ severity: 'warning', code: 'missing-options', message: `"${String(q.id)}" is a matrix question with no rows`, questionId: q.id });
     }
@@ -208,7 +212,9 @@ function checkCondition(
       const path = Array.isArray(args) ? (args[0] as unknown) : args;
       if (typeof path === 'string' && path.startsWith('answers.')) {
         const id = path.slice('answers.'.length);
-        if (!ids.has(id)) {
+        // `answers.grid.food` reads row `food` of matrix question `grid`; ids may contain dots themselves.
+        const parts = id.split('.');
+        if (!parts.some((_, n) => ids.has(parts.slice(0, n + 1).join('.')))) {
           issues.push({ severity: 'warning', code: 'unknown-reference', message: `${where} reads unknown question "${id}"`, ...at });
         }
       }
@@ -259,5 +265,26 @@ function isRegExp(pattern: string): boolean {
     return true;
   } catch {
     return false;
+  }
+}
+
+function checkScale(definition: SurveyDefinition, q: Question, issues: LintIssue[]): void {
+  const where = `"${String(q.id)}"`;
+  const scale = typeof q.scale === 'string' ? definition.scales[q.scale] : q.scale;
+  if (typeof q.scale === 'string' && scale === undefined) {
+    issues.push({ severity: 'error', code: 'unknown-scale', message: `${where} uses scale "${q.scale}", which is not in the survey's scales`, questionId: q.id });
+  }
+  if (scale !== undefined) {
+    try {
+      scaleAnswers(scale);
+    } catch (e) {
+      const preset: unknown = scale.preset;
+      issues.push({ severity: 'error', code: preset !== undefined && !isScalePreset(preset) ? 'unknown-scale' : 'scale-shape', message: `${where}: ${(e as Error).message}`, questionId: q.id });
+    }
+  }
+  for (const option of q.answers) {
+    if (option.optOut && option.score !== undefined) {
+      issues.push({ severity: 'warning', code: 'scale-shape', message: `Opt-out option "${valueKey(option.value)}" on ${where} has a score, which is ignored`, questionId: q.id });
+    }
   }
 }

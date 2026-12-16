@@ -2,6 +2,7 @@ import { isMatrix, type Answer } from './answer.js';
 import { mediaList, type MediaItem } from './media.js';
 import { Question, type QuestionId, type QuestionInput } from './question.js';
 import type { Quota } from './quotas.js';
+import type { Scale } from './scales.js';
 import { assertRuleShape, type Condition, type Rule } from './rules.js';
 import { isNil } from './utils.js';
 
@@ -108,6 +109,11 @@ export interface SurveyDefinitionInput {
    * respondent's with `SurveySession.getEnding()`.
    */
   endings?: Record<string, Ending>;
+  /**
+   * Named scales that questions share by writing `scale: <name>`, such as one satisfaction scale for several matrix
+   * questions. Editing a named scale changes every question that uses it.
+   */
+  scales?: Record<string, Scale>;
 }
 
 export interface SectionSettings {
@@ -150,6 +156,7 @@ export class SurveyDefinition {
   mode: SurveyMode | undefined;
   /** Ending media is always a list here, even when written as one item. */
   endings: Record<string, Omit<Ending, 'media'> & { media?: MediaItem[] }>;
+  scales: Record<string, Scale>;
   private readonly idMap = new Map<string, number>();
 
   constructor({
@@ -174,6 +181,7 @@ export class SurveyDefinition {
     quotas = [],
     mode,
     endings = {},
+    scales = {},
   }: SurveyDefinitionInput = {}) {
     if (!isNil(schemaVersion) && schemaVersion > SCHEMA_VERSION) {
       throw new RangeError(
@@ -210,7 +218,22 @@ export class SurveyDefinition {
         return [name, list === undefined ? rest : { ...rest, media: list }];
       }),
     );
+    this.scales = Object.fromEntries(Object.entries(scales).map(([name, scale]) => [name, { ...scale }]));
+    this.applyScales();
     this.reindex();
+  }
+
+  /**
+   * Makes the options of questions that name one of `scales` (`scale: <name>`). Call after changing `scales` or a
+   * question's `scale` directly.
+   */
+  applyScales(): this {
+    for (const q of this.questions) {
+      if (typeof q.scale === 'string') {
+        q.applyScale(this.scales[q.scale]);
+      }
+    }
+    return this;
   }
 
   /** Wraps plain input in a SurveyDefinition; passes definitions through. */
@@ -334,6 +357,7 @@ export class SurveyDefinition {
       ...(this.quotas.length > 0 ? { quotas: this.quotas } : {}),
       ...(this.mode === undefined ? {} : { mode: this.mode }),
       ...(Object.keys(this.endings).length > 0 ? { endings: this.endings } : {}),
+      ...(Object.keys(this.scales).length > 0 ? { scales: this.scales } : {}),
     };
   }
 

@@ -245,4 +245,55 @@ export const SAMPLE_SURVEYS: SurveyDefinitionInput[] = [
       },
     },
   },
+  {
+    id: 'flight',
+    version: 1,
+    title: 'How was your flight?',
+    description: 'Table questions: a 1 to 5 grid with a "No answer" column, a shared agreement scale, and a follow-up only for the parts rated low.',
+    cover: { illustration: 'balloon' },
+    scales: {
+      agree: { preset: 'agree-5' },
+    },
+    questions: [
+      {
+        id: 'rate',
+        text: 'Please rate the following aspects of your flight.',
+        type: 'matrix',
+        required: true,
+        scale: { preset: 'numeric', from: 1, to: 5, startLabel: 'Very bad', endLabel: 'Very good' },
+        optOut: 'No answer',
+        rows: [
+          { value: 'booking', text: 'Booking' },
+          { value: 'seat', text: 'Seat comfort' },
+          { value: 'staff', text: 'Personnel' },
+          { value: 'food', text: 'Food' },
+          { value: 'arrival', text: 'Arrival' },
+        ],
+      },
+      {
+        id: 'statements',
+        text: 'How much do you agree?',
+        type: 'matrix',
+        scale: 'agree',
+        randomizeRows: true,
+        validation: { minRows: 2 },
+        rows: [
+          { value: 'again', text: 'I would fly with this airline again' },
+          { value: 'value', text: 'The ticket was good value' },
+          { value: 'on_time', text: 'We left and arrived on time' },
+        ],
+      },
+      {
+        id: 'why',
+        text: 'Sorry to hear that. What went wrong?',
+        showIf: { some: [[{ var: 'answers.rate.booking' }, { var: 'answers.rate.seat' }, { var: 'answers.rate.staff' }, { var: 'answers.rate.food' }, { var: 'answers.rate.arrival' }], { in: [{ var: '' }, [1, 2]] }] },
+        type: 'text',
+      },
+      {
+        id: 'thanks',
+        text: 'Anything else you would like to tell us?',
+        type: 'text',
+      },
+    ],
+  },
 ];

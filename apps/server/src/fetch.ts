@@ -13,6 +13,7 @@ import {
   type EndingContent,
   type Question,
   type QuestionInput,
+  type ScaleLabels,
   type SessionState,
   type SurveyDefinitionInput,
   type SurveyStore,
@@ -68,6 +69,8 @@ export interface SessionView {
 export interface QuestionView extends QuestionInput {
   /** The question text in the session's locale with placeholders filled in. */
   displayText: string;
+  /** The labels at the ends and middle of the question's scale, in the session's locale, when it has any. */
+  scaleLabels?: ScaleLabels;
 }
 
 /** A non-JSON response body. */
@@ -456,7 +459,14 @@ export function view(sessionId: string, session: SurveySession): SessionView {
   const describe = (q: Question): QuestionView => {
     const index = session.definition.indexOf(q.id);
     const input = (index === undefined ? undefined : inputs[index]) ?? { id: q.id };
-    return { ...input, answers: session.getOptions(q), displayText: session.getQuestionText(q) };
+    const scaleLabels = session.getScaleLabels(q);
+    return {
+      ...input,
+      answers: session.getOptions(q),
+      ...(q.rows === undefined ? {} : { rows: session.getRows(q).map((row) => ({ ...(Object.fromEntries(Object.entries(row)) as AnswerInput), text: session.getRowText(row, q) })) }),
+      ...(Object.keys(scaleLabels).length > 0 ? { scaleLabels } : {}),
+      displayText: session.getQuestionText(q),
+    };
   };
   const question = session.getQuestion();
   const state = session.toJSON();

@@ -135,3 +135,34 @@ void test('a cover survives a YAML round trip', () => {
     assert.deepEqual(loadSurvey(written).cover, cover);
   }
 });
+
+void test('matrix scales, opt-out columns, shared scales and row settings survive a round-trip without writing scale columns out', () => {
+  const input = {
+    id: 'tables',
+    scales: { agree: { preset: 'agree-5' as const, optOut: 'Not sure', endLabel: 'Totally' } },
+    questions: [
+      {
+        id: 'rate',
+        type: 'matrix',
+        scale: { preset: 'numeric' as const, from: 1, to: 5, startLabel: 'Very bad', endLabel: 'Very good' },
+        optOut: 'No answer',
+        randomizeRows: true,
+        layout: 'cards' as const,
+        validation: { minRows: 2 },
+        rows: [{ value: 'food', text: 'Food', fixed: true }, { value: 'seat' }],
+        translations: { fr: { rows: { food: 'Repas' }, scale: { startLabel: 'Très mauvais' } } },
+      },
+      { id: 'agree', type: 'matrix', scale: 'agree', rows: [{ value: 'a' }] },
+      { id: 'own', type: 'matrix', rows: [{ value: 'x' }], answers: [{ value: 'yes' }, { value: 'na', text: 'N/A', optOut: true }] },
+    ],
+  };
+  const text = stringifySurvey(input);
+  assert.doesNotMatch(text, /Strongly disagree/);
+  const parsed = parseSurvey(text);
+  assert.deepEqual(parsed.questions?.[0]?.answers, undefined);
+  const json = new SurveyDefinition(parsed).toJSON();
+  assert.deepEqual(JSON.parse(JSON.stringify(json)), JSON.parse(JSON.stringify(new SurveyDefinition(input).toJSON())));
+  const reloaded = new SurveyDefinition(parsed);
+  assert.deepEqual(reloaded.getQuestionById('agree')?.answers.map((a) => a.value), [1, 2, 3, 4, 5, 'na']);
+  assert.deepEqual(reloaded.getQuestionById('own')?.answers.map((a) => a.optOut ?? false), [false, true]);
+});

@@ -31,6 +31,11 @@ export interface AnswerInput {
   goTo?: QuestionId;
   /** Picking this option finishes the survey on this named ending. Use `goTo` or `end`, not both. */
   end?: string;
+  /**
+   * An opt-out choice such as "No answer" or "N/A": shown apart from the scale, scoring nothing, and left out of
+   * means. Answering with it still counts as an answer.
+   */
+  optOut?: boolean;
 }
 
 export class Answer {
@@ -47,8 +52,10 @@ export class Answer {
   goTo?: QuestionId;
   /** The ending picking this option finishes on. */
   end?: string;
+  /** Set only on opt-out choices. */
+  optOut?: boolean;
 
-  constructor({ text, value, isCustom = false, fixed, score, media, goTo, end }: AnswerInput = {}) {
+  constructor({ text, value, isCustom = false, fixed, score, media, goTo, end, optOut }: AnswerInput = {}) {
     this.value = Array.isArray(value) ? [...value] : isMatrix(value) ? { ...value } : value;
     this.text = text ?? (isNil(this.value) ? undefined : formatAnswerValue(this.value));
     this.isCustom = isCustom;
@@ -66,6 +73,9 @@ export class Answer {
     }
     if (end !== undefined) {
       this.end = end;
+    }
+    if (optOut) {
+      this.optOut = true;
     }
   }
 
