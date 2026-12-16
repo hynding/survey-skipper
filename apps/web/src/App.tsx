@@ -3,6 +3,7 @@ import type { SessionView } from './api';
 import { Api } from './api';
 import { Builder } from './Builder';
 import { Home } from './Home';
+import { BuilderIcon, LogoMark, SurveysIcon } from './icons';
 import { Respondent } from './Respondent';
 import { Results } from './Results';
 
@@ -73,10 +74,19 @@ export function App({ api: given, demo }: { api?: Api; demo?: DemoOptions }) {
   return (
     <main>
       <header>
-        <a href="#/" className="brand">Survey Skipper</a>
-        <nav>
-          <a href="#/">Surveys</a>
-          <a href="#/builder">Builder</a>
+        <a href="#/" className="brand">
+          <LogoMark />
+          Survey Skipper
+        </a>
+        <nav aria-label="Main">
+          <a href="#/" aria-current={route.page === 'home' ? 'page' : undefined}>
+            <SurveysIcon />
+            Surveys
+          </a>
+          <a href="#/builder" aria-current={route.page === 'builder' ? 'page' : undefined}>
+            <BuilderIcon />
+            Builder
+          </a>
         </nav>
       </header>
       {demo ? <DemoBanner {...demo} /> : null}

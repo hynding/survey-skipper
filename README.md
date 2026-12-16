@@ -1,3 +1,5 @@
+<p align="center"><img src="apps/web/public/logo.svg" alt="Survey Skipper: a ship captain jumping across answer options that float as tiny boats, skipping one" width="480"></p>
+
 # Survey Skipper
 
 Create, manage, track, share and extend customizable surveys whose path branches on rules and context.
@@ -16,7 +18,7 @@ a web app.
 | [`survey-skipper-yaml`](packages/yaml) | `packages/yaml` | 0.8 | Read and write survey definitions, rules included, as YAML. |
 | [`survey-skipper-react`](packages/react) | `packages/react` | 0.3 | `useSurvey()`, a React hook that runs a session in a component. |
 | [`survey-skipper-server`](apps/server) | `apps/server` | 0.9 | An HTTP API (plain `node:http`, or any Fetch API runtime) for definitions, sessions, responses, stats, quotas and webhooks, over any `SurveyStore`. |
-| [`survey-skipper-web`](apps/web) | `apps/web` | 0.7 | The web app (Vite + React, private): survey list, YAML builder with live lint, graph, preview and diff, the respondent app, results dashboard, and share links and embeds. Has a server-free demo mode for GitHub Pages. |
+| [`survey-skipper-web`](apps/web) | `apps/web` | 0.9 | The web app (Vite + React, private): survey list, YAML builder with live lint, graph, preview and diff, the respondent app, results dashboard, and share links and embeds. Has a server-free demo mode for GitHub Pages. |
 
 How they fit together:
 

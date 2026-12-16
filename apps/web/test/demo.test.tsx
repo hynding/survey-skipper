@@ -120,3 +120,20 @@ void test('without demo options there is no banner', () => {
   render(<App api={createDemoApi(memoryStorage())} />);
   assert.equal(screen.queryByLabelText('Demo mode'), null);
 });
+
+void test('the header shows the logo mark and an icon beside each navigation link', () => {
+  window.location.hash = '#/builder';
+  const { container } = render(<App api={createDemoApi(memoryStorage())} />);
+  const brand = screen.getByRole('link', { name: 'Survey Skipper' });
+  assert.ok(brand.querySelector('svg[aria-hidden="true"]'));
+  const nav = screen.getByRole('navigation', { name: 'Main' });
+  const links = [...nav.querySelectorAll('a')];
+  assert.deepEqual(links.map((a) => a.textContent), ['Surveys', 'Builder']);
+  for (const link of links) {
+    assert.ok(link.querySelector('svg[aria-hidden="true"]'));
+  }
+  assert.equal(screen.getByRole('link', { name: 'Builder' }).getAttribute('aria-current'), 'page');
+  assert.equal(screen.getByRole('link', { name: 'Surveys' }).getAttribute('aria-current'), null);
+  assert.equal(container.querySelectorAll('header svg').length, 3);
+  window.location.hash = '';
+});
