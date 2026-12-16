@@ -10,6 +10,7 @@ import {
   type AnswerInput,
   type Availability,
   type ClosedReason,
+  type EndingContent,
   type Question,
   type QuestionInput,
   type SessionState,
@@ -58,6 +59,8 @@ export interface SessionView {
   page: QuestionView[];
   finished: boolean;
   ending: string | undefined;
+  /** The ending's title, text and media from the definition's `endings`, once finished on a named ending. */
+  endingContent?: EndingContent;
   canGoBack: boolean;
   state: SessionState;
 }
@@ -455,6 +458,7 @@ export function view(sessionId: string, session: SurveySession): SessionView {
   };
   const question = session.getQuestion();
   const state = session.toJSON();
+  const endingContent = session.getEnding();
   return {
     sessionId,
     definitionId: state.definitionId,
@@ -463,6 +467,7 @@ export function view(sessionId: string, session: SurveySession): SessionView {
     page: session.getPage().map(describe),
     finished: question === null,
     ending: session.ending,
+    ...(endingContent === undefined ? {} : { endingContent }),
     canGoBack: session.canGoBack(),
     state,
   };

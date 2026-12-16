@@ -36,7 +36,7 @@ void test('every sample survey lints clean', () => {
 
 void test('the demo API lists the samples and branches without a server', async () => {
   const api = createDemoApi(memoryStorage());
-  assert.deepEqual((await api.listDefinitions()).map((d) => d.id).sort(), ['coffee', 'feedback', 'quiz']);
+  assert.deepEqual((await api.listDefinitions()).map((d) => d.id).sort(), ['coffee', 'feedback', 'lighthouse', 'quiz']);
 
   // Coffee: a "no" skips the coffee questions, and "neither" ends the survey early.
   let view = await api.startSession('coffee');
@@ -77,13 +77,44 @@ void test('demo data is kept in storage, and reset brings the samples back', asy
   await first.startSession('mine');
 
   const again = createDemoApi(storage);
-  assert.deepEqual((await again.listDefinitions()).map((d) => d.id).sort(), ['coffee', 'feedback', 'mine', 'quiz']);
+  assert.deepEqual((await again.listDefinitions()).map((d) => d.id).sort(), ['coffee', 'feedback', 'lighthouse', 'mine', 'quiz']);
 
   resetDemo(storage);
   assert.deepEqual([...storage.map.keys()], ['other-app']);
   const fresh = createDemoApi(storage);
-  assert.deepEqual((await fresh.listDefinitions()).map((d) => d.id).sort(), ['coffee', 'feedback', 'quiz']);
+  assert.deepEqual((await fresh.listDefinitions()).map((d) => d.id).sort(), ['coffee', 'feedback', 'lighthouse', 'quiz']);
   assert.ok([...storage.map.keys()].some((k) => k.startsWith(DEMO_PREFIX)));
+});
+
+void test('samples added in a later release reach browsers seeded before, but deleted samples stay deleted', async () => {
+  const storage = memoryStorage();
+  // A browser seeded before the demo kept its list of samples: only the seeded marker is there.
+  storage.setItem(`${DEMO_PREFIX}seeded`, '2026-11-24T00:00:00.000Z');
+  const api = createDemoApi(storage);
+  assert.deepEqual((await api.listDefinitions()).map((d) => d.id), ['lighthouse']);
+  assert.deepEqual(JSON.parse(storage.getItem(`${DEMO_PREFIX}samples`) ?? '[]'), ['coffee', 'feedback', 'quiz', 'lighthouse']);
+
+  // A sample already on the list is not added again, for example after the visitor removed it.
+  const other = memoryStorage();
+  other.setItem(`${DEMO_PREFIX}samples`, JSON.stringify(['coffee', 'feedback', 'quiz', 'lighthouse']));
+  assert.deepEqual(await createDemoApi(other).listDefinitions(), []);
+});
+
+void test('the lighthouse sample is a story whose choices lead to scenes and endings with pictures', async () => {
+  const api = createDemoApi(memoryStorage());
+  let view = await api.startSession('lighthouse');
+  assert.equal(view.question?.id, 'dusk');
+  assert.ok(view.question.media);
+  view = await api.next(view.sessionId);
+  assert.equal(view.question?.id, 'storm');
+  await api.answer(view.sessionId, 'storm', 'row');
+  view = await api.next(view.sessionId);
+  assert.equal(view.question?.id, 'dinghy');
+  await api.answer(view.sessionId, 'dinghy', 'save');
+  view = await api.next(view.sessionId);
+  assert.equal(view.ending, 'rescue');
+  assert.equal(view.endingContent?.title, 'Hero of the harbour');
+  assert.equal(view.endingContent.media?.[0]?.src, 'stories/lighthouse/rescue.svg');
 });
 
 void test('the app shows the demo banner and its reset button', async () => {

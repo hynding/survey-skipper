@@ -66,13 +66,16 @@ Every field is optional except a question's `id`. Each is covered in the section
 | `status`, `opensAt`, `closesAt`, `maxResponses` | When the survey takes new responses. |
 | `defaultLocale`, `translations` | Translated `title` and `description`. |
 | `keepAbandonedAnswers` | `false` discards answers on a route the respondent left (default: keep them). |
+| `mode` | `story` presents the survey as a choose-your-own-adventure (see Stories and media). |
+| `endings` | Title, text and media for each named ending. |
 | `answerMap`, `customKey` | The older value-based branching (see More). |
 
 | Question field | What it does |
 | --- | --- |
 | `id`, `text` | Identity and text, which can include `{{...}}` placeholders. |
 | `type`, `required`, `validation` | Expected answer and checks. |
-| `answers`, `rows` | Answer options (`value`, plus optional `text`, `score`, `fixed`, and `isCustom` for a free-text "Other" option), and matrix rows. |
+| `answers`, `rows` | Answer options (`value`, plus optional `text`, `score`, `fixed`, `isCustom` for a free-text "Other" option, `media`, and `goTo` / `end` to route on that choice), and matrix rows. |
+| `media` | Images, video or audio shown with the question. |
 | `answersFrom` | Carry options forward from an earlier question. |
 | `randomize` | Shuffle the answer options. |
 | `rules`, `showIf`, `skipIf` | Branching. |
@@ -208,6 +211,52 @@ answer counts), with totals per question `section`. Custom answers score the que
 `showIf`, variables and piped text can read `score` and `scores.<section>`, for example
 `{ if: { '>=': [{ var: 'score' }, 4] }, end: 'pass' }` or `"You scored {{score}}"`. Pass the definition as the second
 argument of `aggregate()` to get `score` statistics (count, mean, min, max, distribution) over completed sessions.
+
+### Stories and media
+
+Survey Skipper can run choose-your-own-adventure stories: each question is a scene, its answer options are the
+choices, and each choice can lead straight to another scene or to an ending. Scenes, choices and endings can carry
+images, video and audio.
+
+```ts
+const story = new SurveyDefinition({
+  mode: 'story',
+  questions: [
+    { id: 'start', text: 'You reach a cave.', type: 'single',
+      media: { src: 'scenes/cave.jpg', alt: 'A dark cave mouth' },
+      answers: [
+        { value: 'enter', text: 'Go in', goTo: 'dark', media: { src: 'choices/torch.png', alt: '' } },
+        { value: 'leave', text: 'Walk away', end: 'home' },
+      ] },
+    { id: 'dark', text: 'It is dark, {{context.name}}.', media: [{ src: 'clips/bats.mp4', poster: 'clips/bats.jpg' }],
+      answers: [{ value: 'left', goTo: 'treasure' }, { value: 'right', end: 'lost' }] },
+    { id: 'treasure', text: 'Gold!', answers: [{ value: 'take', end: 'rich' }] },
+  ],
+  endings: {
+    rich: { title: 'Rich', text: 'Well done, {{context.name}}.', media: { src: 'endings/gold.png', alt: 'Gold' } },
+  },
+});
+```
+
+- **Choice routes.** `goTo` or `end` on an answer option sends respondents who pick it to that question or ending.
+  It works in any survey, not only stories. Routing checks the question's `rules` first, then the picked option's
+  route, then the `answerMap`, then the next question. For multiple choice, the first picked option (in option order)
+  with a route decides. `getEdges()` lists these as `option` edges, so graphs, `simulatePaths()` and lint see them.
+- **Media.** `media` on a question (one item or a list, always a list after loading), on an answer option (one item)
+  and on an ending: `{ src, type?, alt?, caption?, poster?, autoplay?, loop? }`. `type` (`image`, `video` or `audio`)
+  is inferred from the file extension when left out; `mediaType(item)` returns it. `src` can be an `http(s)` URL, a
+  relative path, or an image, video or audio `data:` URL. `isSafeMediaSource(src)` checks this, and
+  `lintDefinition()` reports anything else (such as `javascript:` or `data:text/html`) as `unsafe-media`. Give images
+  `alt` text, or `alt: ''` for decorative ones.
+- **Endings.** `endings` maps the names used by `end` rules and options to a `title`, `text` and `media`.
+  `session.getEnding()` returns `{ name, title?, text?, media? }` once the session finishes on a named ending, with
+  `{{...}}` placeholders filled in. Lint warns (`unknown-ending`) when a rule, option or quota ends on a name missing
+  from a non-empty `endings`.
+- **Story mode.** `mode: 'story'` doesn't change routing; it tells apps to present the survey as a story. The web app
+  shows choices as picture cards that move on as soon as one is picked, passages (questions with no type and no
+  options) with a Continue button, and the ending's title, text and media at the end.
+- Story state such as an inventory or health can be kept with `variables`, `score` and the `answered` / `skipped`
+  operators.
 
 ### Randomized order
 

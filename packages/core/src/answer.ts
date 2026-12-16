@@ -1,3 +1,5 @@
+import type { MediaItem } from './media.js';
+import type { QuestionId } from './question.js';
 import { isNil } from './utils.js';
 
 /** A single value an answer can carry. */
@@ -20,6 +22,15 @@ export interface AnswerInput {
   fixed?: boolean;
   /** Points for picking this option, added up by `SurveySession.getScore()`. */
   score?: number;
+  /** An image, video or audio clip shown with this option, such as a picture of a story choice. */
+  media?: MediaItem;
+  /**
+   * Where picking this option leads: the question to go to next. Checked after the question's rules and before the
+   * answer map. For multiple choice, the first picked option (in option order) with `goTo` or `end` decides.
+   */
+  goTo?: QuestionId;
+  /** Picking this option finishes the survey on this named ending. Use `goTo` or `end`, not both. */
+  end?: string;
 }
 
 export class Answer {
@@ -30,8 +41,14 @@ export class Answer {
   fixed?: boolean;
   /** Points for picking this option. */
   score?: number;
+  /** Shown with this option. */
+  media?: MediaItem;
+  /** The question picking this option leads to. */
+  goTo?: QuestionId;
+  /** The ending picking this option finishes on. */
+  end?: string;
 
-  constructor({ text, value, isCustom = false, fixed, score }: AnswerInput = {}) {
+  constructor({ text, value, isCustom = false, fixed, score, media, goTo, end }: AnswerInput = {}) {
     this.value = Array.isArray(value) ? [...value] : isMatrix(value) ? { ...value } : value;
     this.text = text ?? (isNil(this.value) ? undefined : formatAnswerValue(this.value));
     this.isCustom = isCustom;
@@ -40,6 +57,15 @@ export class Answer {
     }
     if (score !== undefined) {
       this.score = score;
+    }
+    if (media !== undefined) {
+      this.media = { ...media };
+    }
+    if (!isNil(goTo)) {
+      this.goTo = goTo;
+    }
+    if (end !== undefined) {
+      this.end = end;
     }
   }
 

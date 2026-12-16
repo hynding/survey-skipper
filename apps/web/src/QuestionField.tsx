@@ -1,5 +1,6 @@
-import type { AnswerValue, ScalarValue, ValidationError } from 'survey-skipper';
+import type { AnswerValue, MediaItem, ScalarValue, ValidationError } from 'survey-skipper';
 import type { QuestionView } from './api';
+import { Media, MediaList } from './Media';
 
 export interface QuestionFieldProps {
   question: QuestionView;
@@ -9,24 +10,45 @@ export interface QuestionFieldProps {
   errors?: ValidationError[] | undefined;
   /** True when the value came from an answer given on a path the respondent later left. */
   restored?: boolean;
+  /**
+   * Story mode: a choice question shows its options as buttons that call `onChoose` at once, and a question with no
+   * options or type is a passage to read, with no input.
+   */
+  story?: boolean;
+  /** Called when a story choice is picked. */
+  onChoose?: (value: ScalarValue) => void;
+  /** Disables story choices while a pick is being saved. */
+  busy?: boolean;
 }
 
 interface Option {
   value: ScalarValue;
   label: string;
+  media?: MediaItem;
+}
+
+/** Whether a question shows as story choices: a single choice question (or untyped with options) in story mode. */
+export function isStoryChoice(question: Pick<QuestionView, 'type' | 'answers'>): boolean {
+  const count = question.answers?.length ?? 0;
+  return question.type === 'single' || (question.type === undefined && count > 0);
+}
+
+/** Whether a question is a story passage: no type and no options, so there is nothing to answer. */
+export function isPassage(question: Pick<QuestionView, 'type' | 'answers'>): boolean {
+  return question.type === undefined && (question.answers?.length ?? 0) === 0;
 }
 
 /** Answer options (or matrix rows). Their values are always scalars. */
 function options(list: QuestionView['answers']): Option[] {
   return (list ?? []).map((a) => {
     const value = (a as { value?: ScalarValue }).value ?? '';
-    const text = (a as { text?: string }).text;
-    return { value, label: text ?? String(value) };
+    const { text, media } = a as { text?: string; media?: MediaItem };
+    return { value, label: text ?? String(value), ...(media ? { media } : {}) };
   });
 }
 
 /** One question's input, chosen by its type. */
-export function QuestionField({ question, value, onChange, errors = [], restored = false }: QuestionFieldProps) {
+export function QuestionField({ question, value, onChange, errors = [], restored = false, story = false, onChoose, busy = false }: QuestionFieldProps) {
   const id = `q-${String(question.id)}`;
   const errorId = `${id}-errors`;
   const described = errors.length > 0 ? errorId : undefined;
@@ -34,13 +56,39 @@ export function QuestionField({ question, value, onChange, errors = [], restored
   const type = question.type ?? (opts.length > 0 ? 'single' : 'text');
 
   let input;
-  switch (type) {
+  switch (story && isPassage(question) ? 'passage' : story && isStoryChoice(question) ? 'story' : type) {
+    case 'passage':
+      input = null;
+      break;
+    case 'story':
+      input = (
+        <div role="group" aria-labelledby={`${id}-label`} aria-describedby={described} className="story-choices">
+          {opts.map((o) => (
+            <button
+              key={String(o.value)}
+              type="button"
+              className={o.media ? 'story-choice with-media' : 'story-choice'}
+              aria-pressed={value === o.value}
+              disabled={busy}
+              onClick={() => {
+                onChange(o.value);
+                onChoose?.(o.value);
+              }}
+            >
+              {o.media ? <Media item={{ ...o.media, alt: o.media.alt ?? '' }} className="choice-media" /> : null}
+              <span>{o.label}</span>
+            </button>
+          ))}
+        </div>
+      );
+      break;
     case 'single':
       input = (
         <div role="radiogroup" aria-labelledby={`${id}-label`} aria-describedby={described}>
           {opts.map((o) => (
             <label key={String(o.value)} className="choice">
               <input type="radio" name={id} checked={value === o.value} onChange={() => { onChange(o.value); }} />
+              {o.media ? <Media item={o.media} className="choice-media" /> : null}
               {o.label}
             </label>
           ))}
@@ -60,6 +108,7 @@ export function QuestionField({ question, value, onChange, errors = [], restored
                   onChange((e.target.checked ? [...selected, o.value] : selected.filter((v) => v !== o.value)));
                 }}
               />
+              {o.media ? <Media item={o.media} className="choice-media" /> : null}
               {o.label}
             </label>
           ))}
@@ -186,7 +235,8 @@ export function QuestionField({ question, value, onChange, errors = [], restored
   }
 
   return (
-    <fieldset className={errors.length > 0 ? 'question invalid' : 'question'}>
+    <fieldset className={['question', story ? 'scene' : '', errors.length > 0 ? 'invalid' : ''].filter(Boolean).join(' ')}>
+      <MediaList media={question.media} />
       <label id={`${id}-label`} htmlFor={id} className="prompt">
         {question.displayText}
         {question.required ? <span aria-hidden="true"> *</span> : null}

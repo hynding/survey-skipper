@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { AnswerValue } from 'survey-skipper';
 import { ApiError, type Api, type FieldErrors, type SessionView } from './api';
-import { QuestionField } from './QuestionField';
+import { MediaList } from './Media';
+import { isStoryChoice, QuestionField } from './QuestionField';
 
 export interface RespondentProps {
   api: Api;
@@ -20,6 +21,7 @@ const key = (definitionId: string) => `survey-skipper:session:${definitionId}`;
 export function Respondent({ api, definitionId, context, onFinish, storage = safeStorage() }: RespondentProps) {
   const [view, setView] = useState<SessionView | null>(null);
   const [total, setTotal] = useState<number | null>(null);
+  const [story, setStory] = useState(false);
   const [drafts, setDrafts] = useState<Record<string, AnswerValue | undefined>>({});
   const [errors, setErrors] = useState<FieldErrors>({});
   const [problem, setProblem] = useState<string | null>(null);
@@ -32,7 +34,7 @@ export function Respondent({ api, definitionId, context, onFinish, storage = saf
   }, [storage, definitionId]);
 
   // Kept across React's development double-run of effects, so a first visit starts only one session.
-  const loading = useRef<Promise<{ session: SessionView; total: number }> | null>(null);
+  const loading = useRef<Promise<{ session: SessionView; total: number; story: boolean }> | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -50,13 +52,14 @@ export function Respondent({ api, definitionId, context, onFinish, storage = saf
       }
       session ??= await api.startSession(definitionId, context);
       const definition = await api.getDefinition(definitionId);
-      return { session, total: definition.questions.length };
+      return { session, total: definition.questions.length, story: definition.mode === 'story' };
     };
     loading.current ??= load();
     loading.current.then(
       (loaded) => {
         if (!cancelled) {
           setTotal(loaded.total);
+          setStory(loaded.story);
           show(loaded.session);
         }
       },
@@ -109,10 +112,12 @@ export function Respondent({ api, definitionId, context, onFinish, storage = saf
   const abandoned = ((state as { abandonedAnswers?: Record<string, { value?: AnswerValue } | undefined> }).abandonedAnswers) ?? {};
 
   if (view.finished) {
+    const ending = view.endingContent;
     return (
-      <section className="done">
-        <h2>Thank you!</h2>
-        <p>Your answers have been recorded.</p>
+      <section className={story ? 'done story-ending' : 'done'}>
+        <h2>{ending?.title ?? (story ? 'The end' : 'Thank you!')}</h2>
+        <MediaList media={ending?.media} />
+        {ending?.text !== undefined ? <p className="ending-text">{ending.text}</p> : story ? null : <p>Your answers have been recorded.</p>}
         <button
           type="button"
           onClick={() => {
@@ -120,7 +125,7 @@ export function Respondent({ api, definitionId, context, onFinish, storage = saf
             void run(() => api.startSession(definitionId, context));
           }}
         >
-          Start again
+          {story ? 'Play again' : 'Start again'}
         </button>
       </section>
     );
@@ -150,20 +155,30 @@ export function Respondent({ api, definitionId, context, onFinish, storage = saf
       return api.next(view.sessionId);
     });
 
+  const choose = (questionId: string | number, value: AnswerValue) =>
+    run(async () => {
+      await api.answer(view.sessionId, questionId, value);
+      return api.next(view.sessionId);
+    });
+  // In a story, picking a choice moves on by itself; Continue is only for passages and other inputs.
+  const choosing = story && view.page.length === 1 && view.page[0] !== undefined && isStoryChoice(view.page[0]);
+
   const answered = (state.history ?? []).length;
   const progress = total ? Math.min(100, Math.round((answered / total) * 100)) : 0;
 
   return (
     <form
-      className="respondent"
+      className={story ? 'respondent story' : 'respondent'}
       onSubmit={(e) => {
         e.preventDefault();
         void submit();
       }}
     >
-      <div className="progress" role="progressbar" aria-label="Progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress}>
-        <div style={{ width: `${String(progress)}%` }} />
-      </div>
+      {story ? null : (
+        <div className="progress" role="progressbar" aria-label="Progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress}>
+          <div style={{ width: `${String(progress)}%` }} />
+        </div>
+      )}
       {view.page.map((q) => {
         const id = String(q.id);
         const { value, restored } = valueFor(id);
@@ -177,6 +192,9 @@ export function Respondent({ api, definitionId, context, onFinish, storage = saf
             onChange={(v) => {
               setDrafts((d) => ({ ...d, [id]: v }));
             }}
+            story={story}
+            busy={busy}
+            onChoose={choosing ? (v) => void choose(q.id, v) : undefined}
           />
         );
       })}
@@ -185,9 +203,11 @@ export function Respondent({ api, definitionId, context, onFinish, storage = saf
         <button type="button" disabled={!view.canGoBack || busy} onClick={() => void run(() => api.back(view.sessionId))}>
           Back
         </button>
-        <button type="submit" disabled={busy}>
-          Next
-        </button>
+        {choosing ? null : (
+          <button type="submit" disabled={busy}>
+            {story ? 'Continue' : 'Next'}
+          </button>
+        )}
       </div>
     </form>
   );

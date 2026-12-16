@@ -53,3 +53,44 @@ void test('a matrix question picks a column per row', () => {
   fireEvent.click(screen.getByLabelText('Service: Bad'));
   assert.deepEqual(value, { food: 3, service: 1 });
 });
+
+void test('question and option media render, and unsafe sources are dropped', () => {
+  const { container } = render(
+    <QuestionField
+      question={{
+        id: 'pick',
+        type: 'single',
+        displayText: 'Pick a fruit',
+        media: [{ src: 'orchard.jpg', alt: 'An orchard', caption: 'Autumn' }, { src: 'javascript:alert(1)' }, { src: 'song.mp3', alt: 'Birdsong' }],
+        answers: [{ value: 'apple', text: 'Apple', media: { src: 'apple.png', alt: 'An apple' } }, { value: 'pear', text: 'Pear' }],
+      }}
+      value={undefined}
+      onChange={() => undefined}
+    />,
+  );
+  assert.equal(screen.getByRole('img', { name: 'An orchard' }).getAttribute('src'), 'orchard.jpg');
+  assert.ok(screen.getByText('Autumn'));
+  assert.equal(container.querySelector('audio')?.getAttribute('aria-label'), 'Birdsong');
+  assert.equal(container.querySelectorAll('[src^="javascript"]').length, 0);
+  assert.ok(screen.getByLabelText(/Apple/).closest('label')?.querySelector('img[src="apple.png"]'));
+});
+
+void test('in story mode a choice is a button that picks and moves on, and a passage has no input', () => {
+  const picked: unknown[] = [];
+  render(
+    <QuestionField
+      story
+      question={{ id: 'fork', type: 'single', displayText: 'Which way?', answers: [{ value: 'left', text: 'Left' }, { value: 'right', text: 'Right' }] }}
+      value={undefined}
+      onChange={() => undefined}
+      onChoose={(v) => picked.push(v)}
+    />,
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Right' }));
+  assert.deepEqual(picked, ['right']);
+  cleanup();
+
+  const { container } = render(<QuestionField story question={{ id: 'p', displayText: 'Once upon a time.' }} value={undefined} onChange={() => undefined} />);
+  assert.ok(screen.getByText('Once upon a time.'));
+  assert.equal(container.querySelector('input, textarea, button'), null);
+});

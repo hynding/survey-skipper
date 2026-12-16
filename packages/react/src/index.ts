@@ -5,6 +5,7 @@ import {
   type Answer,
   type AnswerInput,
   type AnswerValue,
+  type EndingContent,
   type Question,
   type SessionJSON,
   type SessionOptions,
@@ -50,6 +51,8 @@ export interface UseSurveyResult {
   canGoTo: (question: Question) => boolean;
   finished: boolean;
   ending: string | undefined;
+  /** The ending's title, text and media from the definition's `endings`, once finished on a named ending. */
+  endingContent: EndingContent | undefined;
   /** The question's text in the session's locale, with placeholders filled in. */
   textOf: (question: Question) => string;
   /** The question's answer options in the order this respondent sees them (shuffled when it has `randomize`). */
@@ -183,6 +186,7 @@ export function useSurvey(
       canGoTo: (q: Question) => session.canGoTo(q.id),
       finished: question === null,
       ending: session.ending,
+      endingContent: session.getEnding(),
       textOf: (q: Question) => session.getQuestionText(q),
       optionsOf: (q: Question) => session.getOptions(q),
       setContext,

@@ -171,4 +171,74 @@ export const SAMPLE_SURVEYS: SurveyDefinitionInput[] = [
       },
     ],
   },
+  {
+    id: 'lighthouse',
+    version: 1,
+    title: 'The lighthouse keeper',
+    description: 'A choose-your-own-adventure story: each choice leads to a different scene, with a picture for every scene and ending.',
+    mode: 'story',
+    questions: [
+      {
+        id: 'dusk',
+        text: 'Night falls on Gull Rock. You are the keeper of the lighthouse, and the lamp is your job: keep it burning until dawn.',
+        media: { src: 'stories/lighthouse/night.svg', alt: 'Gull Rock lighthouse at dusk, its lamp glowing over a calm sea' },
+      },
+      {
+        id: 'storm',
+        text: 'Near midnight a storm slams into the rock. The lamp sputters and goes dark, and through the rain you see the lights of a ship heading for the reef.',
+        type: 'single',
+        media: { src: 'stories/lighthouse/storm.svg', alt: 'A storm over the dark lighthouse, with a ship out at sea' },
+        answers: [
+          { value: 'climb', text: 'Climb the tower and relight the lamp', goTo: 'lamp_room', media: { src: 'stories/lighthouse/lamp-room.svg', alt: '' } },
+          { value: 'row', text: 'Row out and warn the ship', goTo: 'dinghy', media: { src: 'stories/lighthouse/dinghy.svg', alt: '' } },
+        ],
+      },
+      {
+        id: 'lamp_room',
+        text: 'At the top of the tower the wick is soaked. You have a can of oil and one dry box of matches.',
+        type: 'single',
+        media: { src: 'stories/lighthouse/lamp-room.svg', alt: 'The lamp room: a great glass lens, rain on the windows, oil and matches' },
+        answers: [
+          { value: 'light', text: 'Refill the oil and strike a match', end: 'beacon' },
+          { value: 'lantern', text: 'Take a hand lantern out to the gallery', goTo: 'gallery' },
+        ],
+      },
+      {
+        id: 'gallery',
+        text: 'Out on the gallery the wind nearly takes your lantern. The ship flashes back: it has seen you, but it cannot see the reef.',
+        type: 'single',
+        answers: [
+          { value: 'guide', text: 'Swing the lantern toward the safe channel', end: 'beacon' },
+          { value: 'back', text: 'Run back inside and try the lamp again', goTo: 'lamp_room' },
+        ],
+      },
+      {
+        id: 'dinghy',
+        text: 'The dinghy climbs wave after wave. Halfway to the ship, you spot a sailor in the water, waving.',
+        type: 'single',
+        media: { src: 'stories/lighthouse/dinghy.svg', alt: 'A small rowing boat climbs a wave towards the ship' },
+        answers: [
+          { value: 'save', text: 'Pull the sailor aboard and head for the harbour', end: 'rescue' },
+          { value: 'press', text: 'Keep rowing for the ship', end: 'adrift' },
+        ],
+      },
+    ],
+    endings: {
+      beacon: {
+        title: 'The light returns',
+        text: 'The beam sweeps the sea again. The ship turns in time and slips past the reef. In the morning its captain sends a crate of oranges up the rock steps.',
+        media: { src: 'stories/lighthouse/beacon.svg', alt: 'The lighthouse beam sweeps the sea and the ship passes safely' },
+      },
+      rescue: {
+        title: 'Hero of the harbour',
+        text: 'You row the sailor home at dawn. The ship found its own way past the reef, and the whole harbour knows your name by breakfast.',
+        media: { src: 'stories/lighthouse/rescue.svg', alt: 'Dawn in the harbour: the keeper rows home with a rescued sailor waving' },
+      },
+      adrift: {
+        title: 'Lost in the fog',
+        text: 'The storm passes, but a thick fog rolls in. You tie up to a bell buoy and wait for morning. The ship got through, though nobody will ever know you tried.',
+        media: { src: 'stories/lighthouse/adrift.svg', alt: 'Fog all around: the little boat is tied to a bell buoy' },
+      },
+    },
+  },
 ];

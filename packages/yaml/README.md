@@ -50,9 +50,9 @@ stringifySurvey(definition); // back to YAML; given a session, writes its defini
 
 - `parseSurvey` and `loadSurvey` throw a `TypeError` if the document is not a mapping with a `questions` list.
 - Every definition field round-trips: metadata, `variables`, `translations`, lifecycle (`status`, `opensAt`,
-  `closesAt`, `maxResponses`), `sections`, `quotas`, `answerMap`, and on questions `type`, `validation`, `required`,
-  `section`, `randomize`, `answersFrom`, `rows`, `showIf`, `skipIf` and `rules`, plus option `score`, `fixed` and
-  `isCustom`. Defaults are left out, so the output stays short.
+  `closesAt`, `maxResponses`), `sections`, `quotas`, `mode`, `endings`, `answerMap`, and on questions `type`,
+  `validation`, `required`, `section`, `randomize`, `answersFrom`, `rows`, `media`, `showIf`, `skipIf` and `rules`,
+  plus option `score`, `fixed`, `isCustom`, `media`, `goTo` and `end`. Defaults are left out, so the output stays short.
 - Quote the `"!"` operator, which YAML would read as a tag. Other operators can be left bare.
 - [`survey-skipper-server`](../../apps/server) accepts YAML definitions (`Content-Type: application/yaml`), and the
   [web builder](../../apps/web) edits surveys as YAML.

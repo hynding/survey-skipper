@@ -17,12 +17,17 @@ export type {
   AnswerMap,
   Availability,
   ClosedReason,
+  Ending,
   SurveyDefinitionInput,
   SurveyDefinitionJSON,
+  SurveyMode,
   SurveyStatus,
 } from './definition.js';
+export { isSafeMediaSource, mediaType } from './media.js';
+export type { MediaItem, MediaType } from './media.js';
 export { SurveySession } from './session.js';
 export type {
+  EndingContent,
   SessionEvents,
   SessionJSON,
   SessionListener,

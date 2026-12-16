@@ -229,3 +229,34 @@ void test('in form mode, clicking a question in the graph jumps to its card', ()
   fireEvent.keyDown(screen.getByRole('button', { name: 'Edit question wait' }), { key: 'Enter' });
   assert.equal(document.activeElement, within(screen.getByRole('group', { name: 'Question 4' })).getByLabelText('Id'));
 });
+
+void test('story mode, scene media, choice routes, choice images and endings are edited in the form', () => {
+  render(<Builder api={api} storage={noStorage} />);
+  toForm();
+  fireEvent.change(screen.getByLabelText('Mode'), { target: { value: 'story' } });
+
+  const commute = screen.getByRole('group', { name: 'Question 2' });
+  fireEvent.click(within(commute).getByText('Add media'));
+  fireEvent.change(within(commute).getByLabelText('Question 2 media 1 source'), { target: { value: 'scenes/road.jpg' } });
+  fireEvent.change(within(commute).getByLabelText('Question 2 media 1 alt text'), { target: { value: 'A road' } });
+  fireEvent.change(within(commute).getByLabelText('Answer options 1 leads to'), { target: { value: 'goTo:parking' } });
+  fireEvent.change(within(commute).getByLabelText('Answer options 1 image'), { target: { value: 'car.png' } });
+  fireEvent.change(within(commute).getByLabelText('Answer options 2 leads to'), { target: { value: 'end' } });
+  fireEvent.change(within(commute).getByLabelText('Answer options 2 ending'), { target: { value: 'by_bus' } });
+
+  const endings = screen.getByRole('group', { name: 'Endings' });
+  fireEvent.click(within(endings).getByText('Add ending'));
+  fireEvent.change(within(endings).getByLabelText('Ending name'), { target: { value: 'by_bus' } });
+  fireEvent.change(within(endings).getByLabelText('Ending title'), { target: { value: 'Enjoy the ride' } });
+
+  toYaml();
+  const parsed = parseSurvey(yaml());
+  assert.equal(parsed.mode, 'story');
+  const q = parsed.questions?.[1];
+  assert.deepEqual(q?.media, [{ src: 'scenes/road.jpg', alt: 'A road' }]);
+  assert.deepEqual(q.answers, [
+    { value: 'car', text: 'Car', media: { src: 'car.png' }, goTo: 'parking' },
+    { value: 'bus', text: 'Bus', end: 'by_bus' },
+  ]);
+  assert.deepEqual(parsed.endings, { by_bus: { title: 'Enjoy the ride' } });
+});

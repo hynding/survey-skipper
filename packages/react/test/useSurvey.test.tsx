@@ -170,3 +170,27 @@ void test('matrix answers can be passed as the bare { row: column } object', () 
   });
   assert.equal(result.current.question?.id, 'done');
 });
+
+void test('a story choice routes on its own and the ending carries its content', () => {
+  const story = {
+    mode: 'story' as const,
+    endings: { won: { title: 'You won', media: { src: 'cup.png', alt: 'A cup' } } },
+    questions: [
+      { id: 'door', type: 'single', answers: [{ value: 'red', goTo: 'prize' }, { value: 'blue', end: 'lost' }] },
+      { id: 'filler' },
+      { id: 'prize', answers: [{ value: 'take', end: 'won' }] },
+    ],
+  };
+  const { result } = renderHook(() => useSurvey(story));
+  act(() => {
+    result.current.answer('red');
+    result.current.next();
+  });
+  assert.equal(result.current.question?.id, 'prize');
+  assert.equal(result.current.endingContent, undefined);
+  act(() => {
+    result.current.answer('take');
+    result.current.next();
+  });
+  assert.deepEqual(result.current.endingContent, { name: 'won', title: 'You won', media: [{ src: 'cup.png', alt: 'A cup' }] });
+});

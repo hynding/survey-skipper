@@ -1,4 +1,5 @@
 import { isMatrix, type Answer } from './answer.js';
+import { mediaList, type MediaItem } from './media.js';
 import { Question, type QuestionId, type QuestionInput } from './question.js';
 import type { Quota } from './quotas.js';
 import { assertRuleShape, type Condition, type Rule } from './rules.js';
@@ -16,6 +17,21 @@ export type AnswerMap = Record<string, Record<string, QuestionId>>;
 
 /** Whether a survey takes new responses. Unset behaves like `open`. */
 export type SurveyStatus = 'draft' | 'open' | 'closed';
+
+/**
+ * How the survey is meant to be presented. `story` is a choose-your-own-adventure: each question is a scene, its
+ * answer options are the choices, and picking one moves on at once. The library routes both the same way; apps use
+ * the mode to pick a layout.
+ */
+export type SurveyMode = 'survey' | 'story';
+
+/** What respondents see when the survey finishes on a named ending. Text can use `{{...}}` placeholders. */
+export interface Ending {
+  title?: string;
+  text?: string;
+  /** One item or a list. */
+  media?: MediaItem | MediaItem[];
+}
 
 /** Why a survey is not taking new responses. */
 export type ClosedReason = 'draft' | 'closed' | 'not_yet_open' | 'past_close' | 'full';
@@ -69,6 +85,13 @@ export interface SurveyDefinitionInput {
   sections?: Record<string, SectionSettings>;
   /** Caps on how many completed responses can match a condition. See {@link Quota}. */
   quotas?: Quota[];
+  /** `story` presents the survey as a choose-your-own-adventure. Unset behaves like `survey`. */
+  mode?: SurveyMode;
+  /**
+   * Title, text and media for each named ending, keyed by the name used in `end` rules and options. Read the
+   * respondent's with `SurveySession.getEnding()`.
+   */
+  endings?: Record<string, Ending>;
 }
 
 export interface SectionSettings {
@@ -107,6 +130,9 @@ export class SurveyDefinition {
   maxResponses: number | undefined;
   sections: Record<string, SectionSettings>;
   quotas: Quota[];
+  mode: SurveyMode | undefined;
+  /** Ending media is always a list here, even when written as one item. */
+  endings: Record<string, Omit<Ending, 'media'> & { media?: MediaItem[] }>;
   private readonly idMap = new Map<string, number>();
 
   constructor({
@@ -128,6 +154,8 @@ export class SurveyDefinition {
     maxResponses,
     sections = {},
     quotas = [],
+    mode,
+    endings = {},
   }: SurveyDefinitionInput = {}) {
     if (!isNil(schemaVersion) && schemaVersion > SCHEMA_VERSION) {
       throw new RangeError(
@@ -156,6 +184,13 @@ export class SurveyDefinition {
     this.maxResponses = maxResponses;
     this.sections = { ...sections };
     this.quotas = quotas.map((q) => ({ ...q }));
+    this.mode = mode;
+    this.endings = Object.fromEntries(
+      Object.entries(endings).map(([name, { media, ...rest }]) => {
+        const list = mediaList(media);
+        return [name, list === undefined ? rest : { ...rest, media: list }];
+      }),
+    );
     this.reindex();
   }
 
@@ -277,6 +312,8 @@ export class SurveyDefinition {
       ...(this.maxResponses === undefined ? {} : { maxResponses: this.maxResponses }),
       ...(Object.keys(this.sections).length > 0 ? { sections: this.sections } : {}),
       ...(this.quotas.length > 0 ? { quotas: this.quotas } : {}),
+      ...(this.mode === undefined ? {} : { mode: this.mode }),
+      ...(Object.keys(this.endings).length > 0 ? { endings: this.endings } : {}),
     };
   }
 
