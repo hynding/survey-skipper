@@ -1,12 +1,19 @@
 import type { MediaItem } from './media.js';
 import type { QuestionId } from './question.js';
+import type { Condition } from './rules.js';
 import { isNil } from './utils.js';
 
 /** A single value an answer can carry. */
 export type ScalarValue = string | number | boolean;
 
-/** A matrix answer: the column picked for each row, keyed by row value. */
-export type MatrixValue = Record<string, ScalarValue>;
+/**
+ * One row of a matrix answer: the column picked (radio and dropdown grids), the columns picked (checkbox grids), or a
+ * value per column or scale group (input grids and side-by-side scales).
+ */
+export type MatrixCell = ScalarValue | ScalarValue[] | Record<string, ScalarValue | ScalarValue[]>;
+
+/** A matrix answer, keyed by row value. See {@link MatrixCell}. */
+export type MatrixValue = Record<string, MatrixCell>;
 
 /**
  * The value of an answer: one scalar, a list of them (multiple choice, ranking), or a {@link MatrixValue} (matrix).
@@ -36,6 +43,17 @@ export interface AnswerInput {
    * means. Answering with it still counts as an answer.
    */
   optOut?: boolean;
+  /**
+   * In a multiple choice question or checkbox grid row, picking this option (such as "None of these") clears the
+   * others, and it cannot be picked with them.
+   */
+  exclusive?: boolean;
+  /** On a matrix row: show the row only when this condition holds, like a question's `showIf`. */
+  showIf?: Condition;
+  /** On a matrix row: multiplies the score of the column picked in this row. Defaults to 1. */
+  weight?: number;
+  /** On a matrix row: the label at the right-hand end, for a semantic differential ("Cheap" ... "Expensive"). */
+  endText?: string;
 }
 
 export class Answer {
@@ -54,8 +72,16 @@ export class Answer {
   end?: string;
   /** Set only on opt-out choices. */
   optOut?: boolean;
+  /** Set only on options that cannot be picked with others. */
+  exclusive?: boolean;
+  /** Set only on matrix rows shown under a condition. */
+  showIf?: Condition;
+  /** Set only on matrix rows with a score weight. */
+  weight?: number;
+  /** Set only on matrix rows with a right-hand label. */
+  endText?: string;
 
-  constructor({ text, value, isCustom = false, fixed, score, media, goTo, end, optOut }: AnswerInput = {}) {
+  constructor({ text, value, isCustom = false, fixed, score, media, goTo, end, optOut, exclusive, showIf, weight, endText }: AnswerInput = {}) {
     this.value = Array.isArray(value) ? [...value] : isMatrix(value) ? { ...value } : value;
     this.text = text ?? (isNil(this.value) ? undefined : formatAnswerValue(this.value));
     this.isCustom = isCustom;
@@ -76,6 +102,18 @@ export class Answer {
     }
     if (optOut) {
       this.optOut = true;
+    }
+    if (exclusive) {
+      this.exclusive = true;
+    }
+    if (showIf !== undefined) {
+      this.showIf = showIf;
+    }
+    if (weight !== undefined) {
+      this.weight = weight;
+    }
+    if (endText !== undefined) {
+      this.endText = endText;
     }
   }
 
@@ -101,17 +139,30 @@ export function isMatrix(value: unknown): value is MatrixValue {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
 
-/** An answer value as text: lists joined with `, `, matrices as `row: column` pairs. */
+/**
+ * An answer value as text: lists joined with `, `, matrices as `row: column` pairs (`row: [a, b]` for several columns,
+ * `row.column: value` for a value per column).
+ */
 export function formatAnswerValue(value: AnswerValue): string {
   if (Array.isArray(value)) {
     return value.map(String).join(', ');
   }
   if (isMatrix(value)) {
-    return Object.entries(value)
-      .map(([row, column]) => `${row}: ${String(column)}`)
+    return matrixEntries(value)
+      .map(([path, cell]) => `${path}: ${Array.isArray(cell) ? `[${cell.map(String).join(', ')}]` : String(cell)}`)
       .join(', ');
   }
   return String(value);
+}
+
+/**
+ * A matrix answer as `[path, value]` pairs: `['food', 3]` for a picked column, `['food', [1, 2]]` for several, and
+ * `['food.weekday', 2]` for a value per column or scale group.
+ */
+export function matrixEntries(value: MatrixValue): [string, ScalarValue | ScalarValue[]][] {
+  return Object.entries(value).flatMap(([row, cell]): [string, ScalarValue | ScalarValue[]][] =>
+    isMatrix(cell) ? Object.entries(cell).map(([key, v]): [string, ScalarValue | ScalarValue[]] => [`${row}.${key}`, v]) : [[row, cell]],
+  );
 }
 
 /** An option or answer value as a lookup key: like `String(value)`, with lists joined by `,`. */

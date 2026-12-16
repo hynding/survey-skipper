@@ -182,4 +182,8 @@ void test('the flight sample rates a grid on a 1 to 5 scale with a No answer col
   view = await api.answer(view.sessionId, 'statements', { again: 4, value: 3 });
   view = await api.next(view.sessionId);
   assert.equal(view.question?.id, 'why');
+  assert.deepEqual(view.question.rows?.map((r) => (r as { text?: string }).text), ['Food']);
+  view = await api.answer(view.sessionId, 'why', { food: { what: 'Cold pasta' } });
+  view = await api.next(view.sessionId);
+  assert.equal(view.question?.id, 'thanks');
 });

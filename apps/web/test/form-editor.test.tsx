@@ -330,3 +330,63 @@ void test('a scale can be saved for other questions and is then shared', () => {
   assert.deepEqual(parsed.scales, { satisfaction: { preset: 'satisfaction-5', endLabel: 'Love it' } });
   assert.equal(parsed.questions?.[2]?.scale, 'satisfaction');
 });
+
+void test('the kind of table is picked from a gallery, and checkbox grids can mark a column to be picked alone', () => {
+  const card = matrixQuestion();
+  fireEvent.click(within(card).getByRole('radio', { name: /Checkbox grid/ }));
+  fireEvent.change(within(card).getByLabelText('Question 3 scale'), { target: { value: 'custom' } });
+  fireEvent.click(within(card).getByLabelText('Show values and scores'));
+  fireEvent.change(within(card).getByLabelText('Question 3 column 1 label'), { target: { value: 'None' } });
+  fireEvent.click(within(card).getByLabelText('Question 3 column 1 only on its own'));
+  toYaml();
+  const q = parseSurvey(yaml()).questions?.[2];
+  assert.equal(q?.cell, 'checkbox');
+  assert.deepEqual(q.answers, [{ value: 'col1', text: 'None', exclusive: true }]);
+});
+
+void test('a follow-up for low-rated rows, a row rule and a row condition are added without writing JsonLogic', () => {
+  const card = matrixQuestion();
+  fireEvent.change(within(card).getByLabelText('Question 3 scale'), { target: { value: 'numeric' } });
+  fireEvent.click(within(card).getByText('Add row'));
+  fireEvent.change(within(card).getByLabelText('Question 3 row 1 label'), { target: { value: 'Food' } });
+  fireEvent.click(within(card).getByLabelText('Row 1 condition'));
+  fireEvent.click(within(card).getByLabelText('Only show row “Food” if'));
+  fireEvent.change(within(card).getByLabelText('Question 3 follow-up value'), { target: { value: '2' } });
+  fireEvent.change(within(card).getByLabelText('Question 3 follow-up target'), { target: { value: 'wait' } });
+  fireEvent.click(within(card).getByText('Add branching rule'));
+  fireEvent.click(within(card).getByText('Ask why for those rows'));
+  toYaml();
+  const parsed = parseSurvey(yaml());
+  const q = parsed.questions?.[2];
+  assert.ok(q);
+  const rows = (q.rows ?? []) as { value?: unknown; showIf?: unknown }[];
+  assert.ok(rows[0]?.showIf);
+  assert.deepEqual(q.rules?.at(-1), { if: { some: [{ var: `rows.${String(q.id)}` }, { '<=': [{ var: 'value' }, 2] }] }, goTo: 'wait' });
+  const followUp = parsed.questions?.[3];
+  assert.equal(followUp?.id, `${String(q.id)}_why`);
+  assert.equal(followUp.cell, 'text');
+  assert.deepEqual(followUp.rowsFrom, { question: q.id, include: 'all', where: { '<=': [{ var: 'value' }, 2] } });
+});
+
+void test('side-by-side scales and a constant sum are set up from the gallery', () => {
+  const card = matrixQuestion();
+  fireEvent.click(within(card).getByRole('radio', { name: /Side-by-side scales/ }));
+  fireEvent.change(within(card).getByLabelText('Question 3 scale 1 title'), { target: { value: 'Importance' } });
+  fireEvent.click(within(within(card).getByRole('group', { name: 'Question 3 scale 2' })).getByLabelText('N/A column'));
+  toYaml();
+  let q = parseSurvey(yaml()).questions?.[2];
+  const groups = (q?.groups ?? []) as { text?: string; optOut?: unknown }[];
+  assert.equal(groups.length, 2);
+  assert.equal(groups[0]?.text, 'Importance');
+  assert.equal(groups[1]?.optOut, 'N/A');
+
+  toForm();
+  const again = screen.getByRole('group', { name: 'Question 3' });
+  fireEvent.click(within(again).getByRole('radio', { name: /Constant sum/ }));
+  fireEvent.change(within(again).getByLabelText('Question 3 total'), { target: { value: '10' } });
+  toYaml();
+  q = parseSurvey(yaml()).questions?.[2];
+  assert.equal(q?.cell, 'number');
+  assert.equal(q.groups, undefined);
+  assert.equal(q.validation?.sum, 10);
+});

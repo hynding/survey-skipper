@@ -1,6 +1,6 @@
-import { isMatrix, type Answer } from './answer.js';
+import { isMatrix, matrixEntries, type Answer } from './answer.js';
 import { mediaList, type MediaItem } from './media.js';
-import { Question, type QuestionId, type QuestionInput } from './question.js';
+import { applyGroupScale, Question, type QuestionId, type QuestionInput } from './question.js';
 import type { Quota } from './quotas.js';
 import type { Scale } from './scales.js';
 import { assertRuleShape, type Condition, type Rule } from './rules.js';
@@ -232,6 +232,11 @@ export class SurveyDefinition {
       if (typeof q.scale === 'string') {
         q.applyScale(this.scales[q.scale]);
       }
+      for (const group of q.groups ?? []) {
+        if (typeof group.scale === 'string') {
+          applyGroupScale(group, this.scales[group.scale]);
+        }
+      }
     }
     return this;
   }
@@ -267,8 +272,8 @@ export class SurveyDefinition {
     }
     const value = answer.value;
     if (isMatrix(value)) {
-      return Object.entries(value)
-        .map(([row, column]) => `${row}=${String(column)}`)
+      return matrixEntries(value)
+        .map(([row, column]) => `${row}=${Array.isArray(column) ? column.map(String).join('+') : String(column)}`)
         .join(',');
     }
     return Array.isArray(value) ? value.map(String).join(',') : String(value);

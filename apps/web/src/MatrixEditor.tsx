@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ClipboardEvent, type KeyboardEvent } from 'react';
-import { SCALE_PRESETS, scaleAnswers, type AnswerInput, type MatrixLayout, type QuestionInput, type Scale, type ScalePreset } from 'survey-skipper';
+import { SCALE_PRESETS, scaleAnswers, type AnswerInput, type Condition, type MatrixCellType, type MatrixGroupInput, type MatrixLayout, type QuestionId, type QuestionInput, type Rule, type Scale, type ScalePreset } from 'survey-skipper';
+import { OptionalCondition } from './FormEditor';
 import { MatrixField } from './MatrixField';
 
 /**
@@ -18,6 +19,35 @@ export interface MatrixEditorProps {
   onScalesChange: (scales: Record<string, Scale>) => void;
   /** Saves `scale` under `name` in the survey's scales and changes the question to use it, in one edit. */
   onSaveScale: (name: string, scale: Scale, q: QuestionInput) => void;
+  /** The questions before this one, which rows can be carried from. */
+  before: QuestionInput[];
+  /** The other questions' ids, for "go to" in row rules. */
+  ids: QuestionId[];
+  /** Adds a follow-up question right after this one. */
+  onFollowUp: (q: QuestionInput) => void;
+}
+
+/** The kinds of table a matrix question can be, for the gallery at the top of the editor. */
+type Kind = MatrixCellType | 'groups' | 'sum';
+const KINDS: { kind: Kind; title: string; hint: string; glyph: string }[] = [
+  { kind: 'radio', title: 'Rating grid', hint: 'one choice per row', glyph: '◉ ○ ○' },
+  { kind: 'checkbox', title: 'Checkbox grid', hint: 'several per row', glyph: '☑ ☐ ☑' },
+  { kind: 'select', title: 'Dropdown grid', hint: 'a menu per row, for long scales', glyph: '[ ▾ ]' },
+  { kind: 'groups', title: 'Side-by-side scales', hint: 'e.g. importance and satisfaction', glyph: '◉○ │ ○◉' },
+  { kind: 'text', title: 'Text boxes', hint: 'a box per row and column', glyph: '[__][__]' },
+  { kind: 'number', title: 'Number grid', hint: 'hours, amounts, counts', glyph: '[12][ 3]' },
+  { kind: 'sum', title: 'Constant sum', hint: 'split 100 points across rows', glyph: '40+60=100' },
+];
+
+/** The kind of table a matrix question is, for the gallery. Exported for tests. */
+export function kindOf(q: QuestionInput): Kind {
+  if (q.groups?.length) {
+    return 'groups';
+  }
+  if (q.cell === 'number' && (q.answers ?? []).length === 0 && q.scale === undefined) {
+    return 'sum';
+  }
+  return q.cell ?? 'radio';
 }
 
 const PRESETS = (Object.keys(SCALE_PRESETS) as ScalePreset[]).filter((p) => p !== 'numeric');
@@ -79,10 +109,12 @@ function list(labels: string[], existing: AnswerInput[] = []): AnswerInput[] {
   return out;
 }
 
-export function MatrixEditor({ name, question: q, onChange, scales, onScalesChange, onSaveScale }: MatrixEditorProps) {
+export function MatrixEditor({ name, question: q, onChange, scales, onScalesChange, onSaveScale, before, ids, onFollowUp }: MatrixEditorProps) {
   const [advanced, setAdvanced] = useState(false);
   const [narrow, setNarrow] = useState(false);
   const [saving, setSaving] = useState<string | undefined>(undefined);
+  const [rowLogic, setRowLogic] = useState<number | undefined>(undefined);
+  const [threshold, setThreshold] = useState({ mode: 'at most', value: '2', quantifier: 'some', target: '' });
   const rowRefs = useRef<(HTMLInputElement | null)[]>([]);
   const focusRow = useRef<number | undefined>(undefined);
 
@@ -208,8 +240,65 @@ export function MatrixEditor({ name, question: q, onChange, scales, onScalesChan
     }
   }, [rows.length]);
 
+  const kind = kindOf(q);
+  const cell = q.cell ?? 'radio';
+  const withColumns = kind !== 'groups' && kind !== 'sum';
+  const chooseKind = (next: Kind) => {
+    if (next === kind) {
+      return;
+    }
+    const validation = Object.fromEntries(Object.entries(q.validation ?? {}).filter(([k]) => k !== 'sum' && k !== 'uniqueColumns'));
+    const tidy = Object.keys(validation).length > 0 ? validation : undefined;
+    if (next === 'groups') {
+      patch({
+        cell: undefined,
+        validation: tidy,
+        groups: [
+          { id: 'importance', text: 'How important?', scale: { preset: 'importance-5' } },
+          { id: 'satisfaction', text: 'How satisfied?', scale: { preset: 'satisfaction-5' } },
+        ],
+      });
+    } else if (next === 'sum') {
+      patch({ cell: 'number', groups: undefined, answers: undefined, scale: undefined, optOut: undefined, validation: { ...validation, sum: 100 } });
+    } else if (next === 'text' || next === 'number') {
+      const own = ownColumns.length > 0 ? ownColumns : [{ value: 'answer', text: 'Answer' }];
+      patch({ cell: next, groups: undefined, answers: own, scale: undefined, optOut: undefined, validation: tidy });
+    } else {
+      patch({ cell: next === 'radio' ? undefined : next, groups: undefined, validation: tidy });
+    }
+  };
   return (
     <div className="wide matrix-editor">
+      <div className="matrix-kinds" role="radiogroup" aria-label={`${name} kind of table`}>
+        {KINDS.map((k) => (
+          <button
+            key={k.kind}
+            type="button"
+            role="radio"
+            aria-checked={kind === k.kind}
+            onClick={() => { chooseKind(k.kind); }}
+          >
+            <span className="glyph" aria-hidden="true">{k.glyph}</span>
+            <strong>{k.title}</strong>
+            <small>{k.hint}</small>
+          </button>
+        ))}
+      </div>
+      {kind === 'groups' ? <GroupsEditor name={name} groups={q.groups ?? []} scales={scales} onChange={(groups) => { set('groups', groups.length > 0 ? groups : undefined); }} /> : null}
+      {kind === 'sum' ? (
+        <label className="row">
+          <span>Rows must add up to</span>
+          <input
+            type="number"
+            className="narrow"
+            aria-label={`${name} total`}
+            value={q.validation?.sum ?? ''}
+            onChange={(e) => { set('validation', { ...q.validation, ...(e.target.value === '' ? {} : { sum: Number(e.target.value) }) }); }}
+          />
+        </label>
+      ) : null}
+      {withColumns && kind !== 'text' && kind !== 'number' ? (
+      <>
       <div className="grid">
         <label>
           <span>Scale</span>
@@ -282,13 +371,15 @@ export function MatrixEditor({ name, question: q, onChange, scales, onScalesChan
       {shared !== undefined ? (
         <p className="note">{`Uses the survey's “${shared}” scale: changes here change every question that uses it.`}</p>
       ) : null}
+      </>
+      ) : null}
 
       <div className="matrix-grid-editor">
         <table>
           <thead>
             <tr>
               <th><span className="visually-hidden">Rows</span></th>
-              {columns.map((c, i) => (
+              {(withColumns ? columns : []).map((c, i) => (
                 <th key={i}>
                   <input
                     aria-label={`${name} column ${String(i + 1)} label`}
@@ -319,13 +410,28 @@ export function MatrixEditor({ name, question: q, onChange, scales, onScalesChan
                       }}
                     />
                   ) : null}
+                  {advanced && cell === 'checkbox' ? (
+                    <label className="check">
+                      <input
+                        type="checkbox"
+                        aria-label={`${name} column ${String(i + 1)} only on its own`}
+                        checked={c.exclusive === true}
+                        onChange={(e) => {
+                          const base = fromScale ? ownedColumns().answers : ownColumns;
+                          setColumns(base.map((x, j) => (j === i ? withFlag(x, 'exclusive', e.target.checked) : x)));
+                        }}
+                      />
+                      <span>alone</span>
+                    </label>
+                  ) : null}
                   {!fromScale ? (
                     <button type="button" aria-label={`Remove column ${String(i + 1)}`} title="Remove column" onClick={() => { setColumns(ownColumns.filter((_, j) => j !== i)); }}>✕</button>
                   ) : null}
                 </th>
               ))}
-              {optOut !== undefined ? <th className="opt-out">{optOut}</th> : null}
+              {withColumns && optOut !== undefined ? <th className="opt-out">{optOut}</th> : null}
               <th>
+                {withColumns ? (
                 <button
                   type="button"
                   aria-label={`Add column to ${name}`}
@@ -337,6 +443,7 @@ export function MatrixEditor({ name, question: q, onChange, scales, onScalesChan
                 >
                   +
                 </button>
+                ) : null}
               </th>
             </tr>
           </thead>
@@ -361,18 +468,64 @@ export function MatrixEditor({ name, question: q, onChange, scales, onScalesChan
                       onChange={(e) => { setRows(rows.map((x, j) => (j === i ? { ...x, value: scalarOf(e.target.value) } : x))); }}
                     />
                   ) : null}
+                  {advanced ? (
+                    <input
+                      type="number"
+                      className="value"
+                      placeholder="weight"
+                      aria-label={`${name} row ${String(i + 1)} weight`}
+                      value={r.weight ?? ''}
+                      onChange={(e) => {
+                        const next = Object.fromEntries(Object.entries(r).filter(([k]) => k !== 'weight'));
+                        setRows(rows.map((x, j) => (j === i ? (e.target.value === '' ? next : { ...next, weight: Number(e.target.value) }) : x)));
+                      }}
+                    />
+                  ) : null}
                 </th>
-                {columns.map((_, j) => <td key={j} aria-hidden="true">○</td>)}
-                {optOut !== undefined ? <td aria-hidden="true">○</td> : null}
+                {(withColumns ? columns : []).map((_, j) => <td key={j} aria-hidden="true">{cellGlyph(cell)}</td>)}
+                {withColumns && optOut !== undefined ? <td aria-hidden="true">{cellGlyph(cell)}</td> : null}
                 <td className="row-actions">
                   <button type="button" aria-label={`Move row ${String(i + 1)} up`} disabled={i === 0} onClick={() => { moveRow(i, -1); }}>↑</button>
                   <button type="button" aria-label={`Move row ${String(i + 1)} down`} disabled={i === rows.length - 1} onClick={() => { moveRow(i, 1); }}>↓</button>
                   <button type="button" aria-label={`Remove row ${String(i + 1)}`} onClick={() => { setRows(rows.filter((_, j) => j !== i)); }}>✕</button>
+                  <button
+                    type="button"
+                    aria-label={`Row ${String(i + 1)} condition`}
+                    title="Only show this row if…"
+                    aria-expanded={rowLogic === i}
+                    className={r.showIf === undefined ? undefined : 'on'}
+                    onClick={() => { setRowLogic(rowLogic === i ? undefined : i); }}
+                  >
+                    ⋯
+                  </button>
                 </td>
               </tr>
             ))}
           </tbody>
         </table>
+        {rowLogic !== undefined && rows[rowLogic] ? (
+          <div className="row-logic">
+            <OptionalCondition
+              label={`Only show row “${rows[rowLogic].text ?? textOf(rows[rowLogic].value)}” if`}
+              value={rows[rowLogic].showIf}
+              onChange={(c) => {
+                setRows(rows.map((x, j) => (j === rowLogic ? withCondition(x, c) : x)));
+              }}
+            />
+            <label className="row">
+              <span>Right-hand label</span>
+              <input
+                aria-label={`${name} row ${String(rowLogic + 1)} right-hand label`}
+                placeholder="e.g. Expensive, for Cheap … Expensive"
+                value={rows[rowLogic].endText ?? ''}
+                onChange={(e) => {
+                  const r = Object.fromEntries(Object.entries(rows[rowLogic] ?? {}).filter(([k]) => k !== 'endText'));
+                  setRows(rows.map((x, j) => (j === rowLogic ? (e.target.value === '' ? r : { ...r, endText: e.target.value }) : x)));
+                }}
+              />
+            </label>
+          </div>
+        ) : null}
         <div className="row">
           <button type="button" onClick={() => { addRowAfter(rows.length - 1); }}>Add row</button>
           <button type="button" onClick={swap} disabled={rows.length === 0 && columns.length === 0}>Swap rows and columns</button>
@@ -415,10 +568,112 @@ export function MatrixEditor({ name, question: q, onChange, scales, onScalesChan
           <input type="checkbox" checked={q.randomizeRows === true} onChange={(e) => { set('randomizeRows', e.target.checked ? true : undefined); }} />
           <span>Shuffle rows</span>
         </label>
+        {kind === 'radio' || kind === 'select' ? (
+          <label className="check">
+            <input
+              type="checkbox"
+              checked={q.validation?.uniqueColumns === true}
+              onChange={(e) => {
+                const validation = Object.fromEntries(Object.entries(q.validation ?? {}).filter(([k]) => k !== 'uniqueColumns'));
+                set('validation', e.target.checked ? { ...validation, uniqueColumns: true } : Object.keys(validation).length > 0 ? validation : undefined);
+              }}
+            />
+            <span>Each column only once</span>
+          </label>
+        ) : null}
       </div>
 
+      <div className="grid">
+        <label>
+          <span>Also take rows from</span>
+          <select
+            aria-label={`${name} rows from`}
+            value={q.rowsFrom === undefined ? '' : String(q.rowsFrom.question)}
+            onChange={(e) => {
+              const source = before.find((b) => String(b.id) === e.target.value);
+              set('rowsFrom', source === undefined ? undefined : { question: source.id });
+            }}
+          >
+            <option value="">(only the rows above)</option>
+            {before.filter((b) => b.type === 'multi' || b.type === 'single' || b.type === 'matrix').map((b) => (
+              <option key={String(b.id)} value={String(b.id)}>{`${String(b.id)}${b.text ? `: ${b.text}` : ''}`}</option>
+            ))}
+          </select>
+        </label>
+        {q.rowsFrom !== undefined ? (
+          <label>
+            <span>Which ones</span>
+            <select
+              aria-label={`${name} rows from which`}
+              value={q.rowsFrom.include ?? 'selected'}
+              onChange={(e) => {
+                if (q.rowsFrom) {
+                  set('rowsFrom', { ...q.rowsFrom, include: e.target.value as 'selected' | 'unselected' | 'all' });
+                }
+              }}
+            >
+              <option value="selected">the ones picked (or answered)</option>
+              <option value="unselected">the ones not picked</option>
+              <option value="all">all of them</option>
+            </select>
+          </label>
+        ) : null}
+      </div>
+
+      {kind === 'radio' || kind === 'select' ? <fieldset className="matrix-followup">
+        <legend>Follow up on ratings</legend>
+        <div className="row">
+          <span>When</span>
+          <select aria-label={`${name} follow-up rows`} value={threshold.quantifier} onChange={(e) => { setThreshold({ ...threshold, quantifier: e.target.value }); }}>
+            <option value="some">any row</option>
+            <option value="all">every row</option>
+            <option value="none">no row</option>
+          </select>
+          <span>is</span>
+          <select aria-label={`${name} follow-up comparison`} value={threshold.mode} onChange={(e) => { setThreshold({ ...threshold, mode: e.target.value }); }}>
+            <option value="at most">at most</option>
+            <option value="at least">at least</option>
+            <option value="exactly">exactly</option>
+          </select>
+          <input aria-label={`${name} follow-up value`} className="narrow" value={threshold.value} onChange={(e) => { setThreshold({ ...threshold, value: e.target.value }); }} />
+        </div>
+        <div className="row">
+          <button
+            type="button"
+            onClick={() => {
+              onFollowUp({
+                id: `${String(q.id)}_why`,
+                type: 'matrix',
+                cell: 'text',
+                text: 'Tell us more about these',
+                answers: [{ value: 'why', text: 'What happened?' }],
+                rowsFrom: { question: q.id, include: 'all', where: rowCondition(threshold.mode, threshold.value) },
+              });
+            }}
+          >
+            Ask why for those rows
+          </button>
+          <span>or</span>
+          <select aria-label={`${name} follow-up target`} value={threshold.target} onChange={(e) => { setThreshold({ ...threshold, target: e.target.value }); }}>
+            <option value="">go to…</option>
+            {ids.map((id) => <option key={String(id)} value={String(id)}>{String(id)}</option>)}
+          </select>
+          <button
+            type="button"
+            disabled={threshold.target === ''}
+            onClick={() => {
+              const target = ids.find((id) => String(id) === threshold.target) ?? threshold.target;
+              const rule: Rule = { if: { [threshold.quantifier]: [{ var: `rows.${String(q.id)}` }, rowCondition(threshold.mode, threshold.value)] }, goTo: target };
+              set('rules', [...(q.rules ?? []), rule]);
+            }}
+          >
+            Add branching rule
+          </button>
+        </div>
+      </fieldset> : null}
+
       <div className="row">
-        {shared === undefined ? (
+        {shared === undefined && withColumns && kind !== 'text' && kind !== 'number' ? (
           saving === undefined ? (
             <button type="button" onClick={() => { setSaving(''); }}>Save this scale for other questions</button>
           ) : (
@@ -456,6 +711,7 @@ export function MatrixEditor({ name, question: q, onChange, scales, onScalesChan
             displayText: q.text ?? '',
             answers: [...columns, ...(optOut !== undefined ? [{ value: 'na', text: optOut, optOut: true }] : [])],
             rows,
+            ...(q.groups?.length ? { groups: q.groups.map((g) => groupView(g, scales)) } : {}),
             ...(scale.startLabel ?? scale.endLabel ?? scale.midLabel
               ? { scaleLabels: { ...(scale.startLabel ? { startLabel: scale.startLabel } : {}), ...(scale.midLabel ? { midLabel: scale.midLabel } : {}), ...(scale.endLabel ? { endLabel: scale.endLabel } : {}) } }
               : {}),
@@ -467,6 +723,15 @@ export function MatrixEditor({ name, question: q, onChange, scales, onScalesChan
       </details>
     </div>
   );
+}
+
+/** A side-by-side scale with its columns filled in from its scale, for the preview. */
+function groupView(g: MatrixGroupInput, scales: Record<string, Scale>): MatrixGroupInput {
+  const scale = typeof g.scale === 'string' ? scales[g.scale] : g.scale;
+  const own = g.answers ?? [];
+  const answers = own.length === 0 && scale !== undefined ? safeScale(scale) : own;
+  const optOut = g.optOut ?? scale?.optOut;
+  return { ...g, answers: optOut === undefined ? answers : [...answers, { value: 'na', text: optOut, optOut: true }] };
 }
 
 /** A scale's labels and opt-out, without what makes its columns. */
@@ -488,6 +753,82 @@ function withScore(option: AnswerInput, text: string): AnswerInput {
     next.score = Number(text);
   }
   return next;
+}
+
+function cellGlyph(cell: MatrixCellType): string {
+  return cell === 'checkbox' ? '☐' : cell === 'select' ? '▾' : cell === 'text' || cell === 'number' ? '▭' : '○';
+}
+
+/** The side-by-side scales of a matrix question: a title, a scale and an optional opt-out column each. */
+function GroupsEditor({ name, groups, scales, onChange }: { name: string; groups: MatrixGroupInput[]; scales: Record<string, Scale>; onChange: (groups: MatrixGroupInput[]) => void }) {
+  const update = (i: number, next: MatrixGroupInput) => {
+    onChange(groups.map((g, j) => (j === i ? next : g)));
+  };
+  const choice = (g: MatrixGroupInput) => (typeof g.scale === 'string' ? `shared:${g.scale}` : g.scale?.preset ?? (g.answers?.length ? 'custom' : 'numeric'));
+  return (
+    <div className="groups-editor">
+      {groups.map((g, i) => (
+        <div key={i} className="row" role="group" aria-label={`${name} scale ${String(i + 1)}`}>
+          <input aria-label={`${name} scale ${String(i + 1)} title`} placeholder="Title, e.g. How important?" value={g.text ?? ''} onChange={(e) => { update(i, { ...g, text: e.target.value, id: g.id || slug(e.target.value) }); }} />
+          <select
+            aria-label={`${name} scale ${String(i + 1)} columns`}
+            value={choice(g)}
+            onChange={(e) => {
+              const v = e.target.value;
+              const rest = Object.fromEntries(Object.entries(g).filter(([k]) => k !== 'scale' && k !== 'answers')) as MatrixGroupInput;
+              update(i, v.startsWith('shared:') ? { ...rest, scale: v.slice('shared:'.length) } : v === 'numeric' ? { ...rest, scale: { preset: 'numeric', from: 1, to: 5 } } : { ...rest, scale: { preset: v as ScalePreset } });
+            }}
+          >
+            {PRESETS.map((p) => <option key={p} value={p}>{SCALE_PRESETS[p].title}</option>)}
+            <option value="numeric">Numbers 1 to 5</option>
+            {Object.keys(scales).map((n) => <option key={n} value={`shared:${n}`}>{n}</option>)}
+            {choice(g) === 'custom' ? <option value="custom">Custom (edit in YAML)</option> : null}
+          </select>
+          <label className="check">
+            <input
+              type="checkbox"
+              checked={g.optOut !== undefined}
+              onChange={(e) => {
+                const rest = Object.fromEntries(Object.entries(g).filter(([k]) => k !== 'optOut')) as MatrixGroupInput;
+                update(i, e.target.checked ? { ...rest, optOut: 'N/A' } : rest);
+              }}
+            />
+            <span>N/A column</span>
+          </label>
+          <button type="button" aria-label={`Remove ${name} scale ${String(i + 1)}`} onClick={() => { onChange(groups.filter((_, j) => j !== i)); }}>✕</button>
+        </div>
+      ))}
+      <button
+        type="button"
+        onClick={() => {
+          let n = groups.length + 1;
+          while (groups.some((g) => g.id === `scale${String(n)}`)) {
+            n++;
+          }
+          onChange([...groups, { id: `scale${String(n)}`, text: '', scale: { preset: 'agree-5' } }]);
+        }}
+      >
+        Add scale
+      </button>
+    </div>
+  );
+}
+
+/** The condition on a row's answer ("at most 2") that follow-ups and row rules use. Exported for tests. */
+export function rowCondition(mode: string, text: string): Condition {
+  const value = scalarOf(text);
+  const op = mode === 'at least' ? '>=' : mode === 'exactly' ? '==' : '<=';
+  return { [op]: [{ var: 'value' }, value] };
+}
+
+function withCondition(row: AnswerInput, showIf: Condition | undefined): AnswerInput {
+  const next = Object.fromEntries(Object.entries(row).filter(([k]) => k !== 'showIf'));
+  return showIf === undefined ? next : { ...next, showIf };
+}
+
+function withFlag(option: AnswerInput, key: 'exclusive', on: boolean): AnswerInput {
+  const next = { ...option, [key]: true };
+  return on ? next : Object.fromEntries(Object.entries(next).filter(([k]) => k !== key));
 }
 
 function textOf(value: unknown): string {

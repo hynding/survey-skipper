@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
-import { valueKey, type QuotaStatus, type SurveyDefinitionJSON, type SurveyStats } from 'survey-skipper';
+import { SurveyDefinition, valueKey, type QuotaStatus, type SurveyDefinitionJSON, type SurveyStats } from 'survey-skipper';
+import { MatrixResult } from './MatrixResult';
 import { ApiError, type Api } from './api';
 
 export interface ResultsProps {
@@ -137,8 +138,21 @@ export function Results({ api, definitionId, storage = safeSession() }: ResultsP
             </>
           ) : null}
           <h2>Questions</h2>
-          {definition.questions.map((q) => {
+          {definition.questions.map((q, index) => {
             const qs = stats.questions[String(q.id)];
+            const resolved = resolvedQuestions(definition)[index];
+            if (q.type === 'matrix' && resolved && qs) {
+              return (
+                <article key={String(q.id)} className="question-result">
+                  <h3>{q.text ?? String(q.id)}</h3>
+                  <p className="meta">
+                    Shown to {qs.shown} · answered by {qs.answered}
+                    {qs.droppedOff ? ` · ${String(qs.droppedOff)} stopped here` : ''}
+                  </p>
+                  <MatrixResult question={resolved} stats={qs} />
+                </article>
+              );
+            }
             const labels = new Map((q.answers ?? []).map((a) => [valueKey(a.value), a.text ?? valueKey(a.value)]));
             const rows = Object.entries(qs?.distribution ?? {})
               .map(([value, count]) => ({ name: labels.get(value) ?? value, count }))
@@ -159,6 +173,17 @@ export function Results({ api, definitionId, storage = safeSession() }: ResultsP
       )}
     </section>
   );
+}
+
+/** The definition's questions with their scale columns made, cached per definition object. */
+const resolvedCache = new WeakMap<SurveyDefinitionJSON, SurveyDefinition['questions']>();
+function resolvedQuestions(definition: SurveyDefinitionJSON): SurveyDefinition['questions'] {
+  let questions = resolvedCache.get(definition);
+  if (!questions) {
+    questions = new SurveyDefinition(definition).questions;
+    resolvedCache.set(definition, questions);
+  }
+  return questions;
 }
 
 function Tile({ label, value }: { label: string; value: string }) {

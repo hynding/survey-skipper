@@ -166,3 +166,32 @@ void test('matrix scales, opt-out columns, shared scales and row settings surviv
   assert.deepEqual(reloaded.getQuestionById('agree')?.answers.map((a) => a.value), [1, 2, 3, 4, 5, 'na']);
   assert.deepEqual(reloaded.getQuestionById('own')?.answers.map((a) => a.optOut ?? false), [false, true]);
 });
+
+void test('checkbox, input and side-by-side grids, row logic and constant sums survive a round-trip', () => {
+  const input = {
+    id: 'grids',
+    scales: { sat: { preset: 'satisfaction-5' as const } },
+    questions: [
+      { id: 'flew', type: 'multi', answers: [{ value: 'a' }, { value: 'none', exclusive: true }] },
+      {
+        id: 'use',
+        type: 'matrix',
+        cell: 'checkbox' as const,
+        rowsFrom: { question: 'flew', include: 'all' as const, where: { '!=': [{ var: 'value' }, 'none'] } },
+        rows: [{ value: 'r', showIf: { '==': [1, 1] }, weight: 2, endText: 'Right' }],
+        answers: [{ value: 'x' }, { value: 'none', exclusive: true }],
+      },
+      {
+        id: 'both',
+        type: 'matrix',
+        rows: [{ value: 'r' }],
+        groups: [{ id: 'imp', text: 'Importance', scale: { preset: 'importance-5' as const }, optOut: 'N/A' }, { id: 'sat', scale: 'sat' }, { id: 'own', answers: [{ value: 1, text: 'One' }] }],
+      },
+      { id: 'split', type: 'matrix', cell: 'number' as const, validation: { sum: 100, uniqueColumns: true }, rows: [{ value: 'a' }] },
+    ],
+  };
+  const text = stringifySurvey(input);
+  assert.doesNotMatch(text, /Not at all important/);
+  const json = new SurveyDefinition(parseSurvey(text)).toJSON();
+  assert.deepEqual(JSON.parse(JSON.stringify(json)), JSON.parse(JSON.stringify(new SurveyDefinition(input).toJSON())));
+});

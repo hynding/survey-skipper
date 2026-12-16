@@ -1,6 +1,7 @@
 import { timeOnQuestions } from './analytics.js';
 import { formatAnswerValue, isMatrix, valueKey, type AnswerInput, type AnswerValue } from './answer.js';
 import { SurveyDefinition, type SurveyDefinitionInput } from './definition.js';
+import type { Question } from './question.js';
 import { SurveySession, type SessionState } from './session.js';
 
 /** A cell in an exported row. List answers stay lists in {@link toRows} and are joined in {@link toCSV}. */
@@ -69,13 +70,20 @@ export function toRows(
       }
     }
   }
-  // A matrix question gets one column per row, named `<questionId>:<row>`.
-  const answerColumns: { column: string; id: string; row?: string }[] = [
-    ...def.questions.flatMap((q) =>
-      q.type === 'matrix' && q.rows?.length
-        ? q.rows.map((row) => ({ column: `${String(q.id)}:${valueKey(row.value)}`, id: String(q.id), row: valueKey(row.value) }))
-        : [{ column: String(q.id), id: String(q.id) }],
-    ),
+  // A matrix question gets one column per row, named `<questionId>:<row>`, or one per row and column
+  // (`<questionId>:<row>:<column>`) when it asks for a value per column.
+  const answerColumns: { column: string; id: string; row?: string; key?: string }[] = [
+    ...def.questions.flatMap((q) => {
+      const id = String(q.id);
+      if (q.type !== 'matrix' || !q.rows?.length) {
+        return [{ column: id, id }];
+      }
+      const keys = matrixColumnKeys(q);
+      return q.rows.flatMap((r) => {
+        const row = valueKey(r.value);
+        return keys === undefined ? [{ column: `${id}:${row}`, id, row }] : keys.map((key) => ({ column: `${id}:${row}:${key}`, id, row, key }));
+      });
+    }),
     ...extra.map((id) => ({ column: id, id })),
   ];
   const columns = [
@@ -99,9 +107,15 @@ export function toRows(
       completedAt,
       durationMs: startedAt !== null && completedAt !== null ? Date.parse(completedAt) - Date.parse(startedAt) : null,
     };
-    for (const { column, id, row: matrixRow } of answerColumns) {
+    for (const { column, id, row: matrixRow, key } of answerColumns) {
       const value = state.answers?.[id]?.value;
-      row[column] = matrixRow === undefined ? cell(state.answers?.[id]) : isMatrix(value) ? (value[matrixRow] ?? null) : null;
+      if (matrixRow === undefined) {
+        row[column] = cell(state.answers?.[id]);
+      } else {
+        const rowValue = isMatrix(value) ? value[matrixRow] : undefined;
+        const picked = key === undefined ? rowValue : isMatrix(rowValue) ? rowValue[key] : undefined;
+        row[column] = picked === undefined ? null : isMatrix(picked) ? formatAnswerValue(picked) : Array.isArray(picked) ? [...picked] : picked;
+      }
     }
     for (const id of abandonedIds) {
       row[`abandoned:${id}`] = cell(state.abandonedAnswers?.[id]);
@@ -158,6 +172,17 @@ function cell(answer: { value?: AnswerInput['value'] } | undefined): CellValue {
     return formatAnswerValue(value);
   }
   return Array.isArray(value) ? [...value] : value;
+}
+
+/** The column keys of a matrix question that asks for a value per column, or `undefined` for one cell per row. */
+function matrixColumnKeys(q: Question): string[] | undefined {
+  if (q.groups) {
+    return q.groups.map((g) => g.id);
+  }
+  if ((q.cell === 'text' || q.cell === 'number') && q.answers.length > 0) {
+    return q.answers.map((a) => valueKey(a.value));
+  }
+  return undefined;
 }
 
 function contextCell(value: unknown): CellValue {

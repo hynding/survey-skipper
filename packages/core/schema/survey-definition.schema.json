@@ -222,9 +222,35 @@
         },
         {
           "type": "object",
-          "description": "A matrix answer: column value by row value.",
+          "description": "A matrix answer by row value: the column picked, a list of columns, or a value per column or scale group.",
           "additionalProperties": {
-            "$ref": "#/$defs/scalar"
+            "anyOf": [
+              {
+                "$ref": "#/$defs/scalar"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/scalar"
+                }
+              },
+              {
+                "type": "object",
+                "additionalProperties": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/$defs/scalar"
+                    },
+                    {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/$defs/scalar"
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
           }
         }
       ]
@@ -279,6 +305,22 @@
         "optOut": {
           "type": "boolean",
           "description": "An opt-out choice such as No answer: set apart, scoring nothing, left out of means."
+        },
+        "exclusive": {
+          "type": "boolean",
+          "description": "Picking this option clears the others in a multiple choice question or checkbox grid row."
+        },
+        "showIf": {
+          "$ref": "#/$defs/condition",
+          "description": "On a matrix row: show the row only when this condition holds."
+        },
+        "weight": {
+          "type": "number",
+          "description": "On a matrix row: multiplies the score of the column picked in this row."
+        },
+        "endText": {
+          "type": "string",
+          "description": "On a matrix row: the label at the right-hand end (semantic differential)."
         }
       },
       "additionalProperties": false
@@ -434,6 +476,14 @@
             "minRows": {
               "type": "integer",
               "minimum": 0
+            },
+            "uniqueColumns": {
+              "type": "boolean",
+              "description": "Matrix: each column can be picked in one row only."
+            },
+            "sum": {
+              "type": "number",
+              "description": "Constant-sum matrix: the row values must add up to this."
             }
           },
           "additionalProperties": false
@@ -483,7 +533,7 @@
         },
         "answersFrom": {
           "type": "object",
-          "description": "Build options from an earlier choice question.",
+          "description": "Build options from an earlier choice question, or from an earlier matrix question's rows.",
           "properties": {
             "question": {
               "$ref": "#/$defs/id"
@@ -494,6 +544,10 @@
                 "unselected",
                 "all"
               ]
+            },
+            "where": {
+              "$ref": "#/$defs/condition",
+              "description": "Keep only those whose answer matches: read value (the option, or the row's answer) and row."
             }
           },
           "required": [
@@ -540,6 +594,80 @@
             "one-at-a-time"
           ],
           "description": "How apps lay out a matrix question. Unset behaves like auto."
+        },
+        "cell": {
+          "enum": [
+            "radio",
+            "checkbox",
+            "select",
+            "text",
+            "number"
+          ],
+          "description": "What a matrix question asks in each row. Unset behaves like radio."
+        },
+        "rowsFrom": {
+          "type": "object",
+          "description": "Build a matrix question's rows from an earlier question's options or rows.",
+          "properties": {
+            "question": {
+              "$ref": "#/$defs/id"
+            },
+            "include": {
+              "enum": [
+                "selected",
+                "unselected",
+                "all"
+              ]
+            },
+            "where": {
+              "$ref": "#/$defs/condition",
+              "description": "Keep only those whose answer matches: read value (the option, or the row's answer) and row."
+            }
+          },
+          "required": [
+            "question"
+          ],
+          "additionalProperties": false
+        },
+        "groups": {
+          "type": "array",
+          "description": "Side-by-side scales: one pick per group in each row.",
+          "items": {
+            "type": "object",
+            "required": [
+              "id"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "text": {
+                "type": "string"
+              },
+              "answers": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/answer"
+                }
+              },
+              "scale": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/scale"
+                  },
+                  {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                ]
+              },
+              "optOut": {
+                "type": "string"
+              }
+            },
+            "additionalProperties": false
+          }
         }
       },
       "additionalProperties": false

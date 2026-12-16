@@ -1,9 +1,12 @@
-export { Answer, formatAnswerValue, isMatrix, valueKey } from './answer.js';
-export type { AnswerInput, AnswerValue, MatrixValue, ScalarValue } from './answer.js';
+export { Answer, formatAnswerValue, isMatrix, matrixEntries, valueKey } from './answer.js';
+export type { AnswerInput, AnswerValue, MatrixCell, MatrixValue, ScalarValue } from './answer.js';
 export { Question } from './question.js';
 export type {
   AnswersFrom,
   BuiltInQuestionType,
+  MatrixCellType,
+  MatrixGroup,
+  MatrixGroupInput,
   MatrixLayout,
   QuestionId,
   QuestionInput,
@@ -71,7 +74,7 @@ export {
 } from './builder.js';
 export type { QuestionOptions } from './builder.js';
 export { aggregate, timeOnQuestions } from './analytics.js';
-export type { QuestionStats, ScoreStats, SurveyStats } from './analytics.js';
+export type { QuestionStats, RowStats, ScoreStats, SurveyStats } from './analytics.js';
 export { scoreAnswers } from './scoring.js';
 export type { Score } from './scoring.js';
 export { toCSV, toRows } from './responses.js';

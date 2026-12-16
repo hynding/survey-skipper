@@ -1,6 +1,6 @@
 import type { AnswerValue, MediaItem, ScalarValue, ValidationError } from 'survey-skipper';
 import type { QuestionView } from './api';
-import { MatrixField } from './MatrixField';
+import { MatrixField, toggle } from './MatrixField';
 import { Media, MediaList } from './Media';
 
 export interface QuestionFieldProps {
@@ -26,6 +26,7 @@ interface Option {
   value: ScalarValue;
   label: string;
   media?: MediaItem;
+  exclusive?: boolean;
 }
 
 /** Whether a question shows as story choices: a single choice question (or untyped with options) in story mode. */
@@ -43,8 +44,8 @@ export function isPassage(question: Pick<QuestionView, 'type' | 'answers'>): boo
 function options(list: QuestionView['answers']): Option[] {
   return (list ?? []).map((a) => {
     const value = (a as { value?: ScalarValue }).value ?? '';
-    const { text, media } = a as { text?: string; media?: MediaItem };
-    return { value, label: text ?? String(value), ...(media ? { media } : {}) };
+    const { text, media, exclusive } = a as { text?: string; media?: MediaItem; exclusive?: boolean };
+    return { value, label: text ?? String(value), ...(media ? { media } : {}), ...(exclusive ? { exclusive } : {}) };
   });
 }
 
@@ -105,8 +106,8 @@ export function QuestionField({ question, value, onChange, errors = [], restored
               <input
                 type="checkbox"
                 checked={selected.includes(o.value as never)}
-                onChange={(e) => {
-                  onChange((e.target.checked ? [...selected, o.value] : selected.filter((v) => v !== o.value)));
+                onChange={() => {
+                  onChange(toggle(opts.map((x) => ({ value: x.value, exclusive: x.exclusive === true })), selected, o.value));
                 }}
               />
               {o.media ? <Media item={o.media} className="choice-media" /> : null}

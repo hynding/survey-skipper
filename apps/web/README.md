@@ -31,6 +31,14 @@ React 19), not published to npm.
   least some, every row), **On phones** (table or cards, always cards, one row at a time), **Shuffle rows**, **Save
   this scale for other questions**, and a **Preview** at full or phone width. Values are made from the labels; **Show
   values and scores** edits them.
+- A gallery at the top of a matrix card picks the **kind of table**: rating grid, checkbox grid (a column can be marked
+  **only on its own**, like "None"), dropdown grid, side-by-side scales (a title, scale and N/A column each), text
+  boxes, number grid, or constant sum (rows must add up to a total). **Each column only once** turns a grid into a
+  ranking grid. A row's **⋯** button opens its condition, right-hand label (for bipolar rows such as Slow … Fast) and,
+  under Show values and scores, its weight. **Also take rows from** carries rows from an earlier question.
+- **Follow up on ratings** reads like a sentence: "When any row is at most 2": **Ask why for those rows** adds a text
+  grid after the question that shows only those rows, and **Add branching rule** jumps to a question. No JsonLogic is
+  typed by hand.
 - Both views edit the same survey. The form reads the YAML when you switch to it and writes YAML back on every
   change, so the lint results, graph and preview follow either view. Switching to the form is blocked, with the
   parse error shown, while the YAML doesn't parse. Fields the form has no controls for (translations, validation,
@@ -79,7 +87,8 @@ but stable pick based on their id. To add an illustration, add an entry to `ILLU
 ## Respondent app (`#/s/<id>`)
 
 - Every built-in question type: single and multi choice, text, number, rating, date, yes/no, ranking (move options up and down) and matrix (a radio grid with the scale's end labels and an opt-out column set apart, shown as one card per row
-  when the screen is narrow, or one row at a time).
+  when the screen is narrow, or one row at a time). Matrix questions can also be checkbox, dropdown, text or number
+  grids, side-by-side scales, a constant sum with a running total, or a grid where each column is picked once.
 - Validation errors from the server, shown next to each question.
 - Back, a progress bar, and resume after a reload. The session id is kept in `localStorage`.
 - If the respondent changes an earlier answer and later comes back to a question they had answered on the old path,
@@ -99,6 +108,8 @@ but stable pick based on their id. To add an illustration, add an entry to `ILLU
 
 A survey's results from the server's stats route: responses, completions and completion rate, completed responses by
 ending, and for each question how many people saw it, answered it and stopped there, with a bar for each answer.
+Matrix questions on a numeric scale show a diverging bar per row (low ratings to the left of the middle, high to the
+right, opt-outs counted apart) with the mean and top-2 share, and a **Table view** with counts per row and column.
 **Download CSV** saves every response (one row per respondent). Results need the server's API key when it has one;
 the key is shared with the builder for the tab. The survey list links to each survey's results.
 
