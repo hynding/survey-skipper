@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <defs>
+    <linearGradient id="sea" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#43c6d3"/><stop offset="1" stop-color="#125c86"/></linearGradient>
+    <linearGradient id="skin" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffd9b0"/><stop offset="1" stop-color="#f2b185"/></linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="14" fill="url(#sea)"/>
+  <g transform="translate(32 61) scale(1.12)">
+    <circle cx="0" cy="-23" r="15.5" fill="url(#skin)"/>
+    <path d="M-15.500 -24Q-17 -4 0 -3Q17 -4 15.500 -24Q9 -15 0 -15Q-9 -15 -15.500 -24Z" fill="#fff"/>
+    <path d="M-7 -14.500Q0 -6 7 -14.500Q0 -12.500 -7 -14.500Z" fill="#8a2a33" stroke="#8a2a33" stroke-width="1.5" stroke-linejoin="round"/>
+    <path d="M-10 -17Q-5 -13 0 -17Q5 -13 10 -17Q5 -21 0 -18.500Q-5 -21 -10 -17Z" fill="#fff" stroke="#d5dde6" stroke-width="1"/>
+    <ellipse cx="0" cy="-21" rx="3.2" ry="2.6" fill="#eb9d7c"/>
+    <g fill="none" stroke="#1b1b2f" stroke-width="2.4" stroke-linecap="round"><path d="M-9.500 -25q3-4.500 6 0"/><path d="M3.500 -25q3-4.500 6 0"/></g>
+    <circle cx="-10.5" cy="-20" r="3" fill="#ff8f7a" opacity=".55"/><circle cx="10.5" cy="-20" r="3" fill="#ff8f7a" opacity=".55"/>
+    <g transform="rotate(-8 0 -36)">
+      <path d="M-15 -33Q-18 -50 0 -51Q18 -50 15 -33Q0 -38 -15 -33Z" fill="#fff"/>
+      <path d="M-15 -35Q0 -40 15 -35V-30Q0 -35 -15 -30Z" fill="#16285c"/>
+      <path d="M-17 -30Q0 -36 17 -30Q18 -26 14 -26Q0 -31 -14 -26Q-18 -26 -17 -30Z" fill="#0d1838"/>
+      <circle cx="0" cy="-43.5" r="3.6" fill="#ffcf4a"/>
+    </g>
+  </g>
+</svg>

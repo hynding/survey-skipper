@@ -104,7 +104,8 @@ Actions** in the repository.
 `src/App.tsx` parses the hash route, picks a screen and holds the `Embed` wrapper. One file per screen: `Home`, `Builder` (with `FormEditor`, `Graph` and
 `Preview`), `Respondent`, `Results` and `Share`. `QuestionField` renders an input
 for each question type and is shared by the respondent app and the preview. `api.ts` is the typed client for the
-server. `demo.ts` and `samples.ts` are the demo mode.
+server. `demo.ts` and `samples.ts` are the demo mode. `icons.tsx` holds the header's logo mark and navigation icons
+as inline SVG; `public/logo.svg` is the full logo and `public/favicon.svg` the browser tab icon.
 
 ## Development
 
