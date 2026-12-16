@@ -1,4 +1,5 @@
 import { Answer, type AnswerInput } from './answer.js';
+import { mediaList, type MediaItem } from './media.js';
 import type { Condition, Rule } from './rules.js';
 import { isNil } from './utils.js';
 
@@ -79,6 +80,8 @@ export interface QuestionInput {
   answersFrom?: AnswersFrom;
   /** The rows of a `matrix` question. Plain objects are wrapped in {@link Answer}. */
   rows?: (Answer | AnswerInput)[];
+  /** Images, video or audio shown with the question, such as a story scene's illustration. One item or a list. */
+  media?: MediaItem | MediaItem[];
 }
 
 export interface AnswersFrom {
@@ -101,8 +104,10 @@ export class Question {
   randomize: boolean | undefined;
   answersFrom: AnswersFrom | undefined;
   rows: Answer[] | undefined;
+  /** Shown with the question, in order. Always a list, even when written as one item. */
+  media: MediaItem[] | undefined;
 
-  constructor({ id, text, answers = [], rules = [], showIf, skipIf, type, section, required = false, validation = {}, translations = {}, randomize, answersFrom, rows }: QuestionInput) {
+  constructor({ id, text, answers = [], rules = [], showIf, skipIf, type, section, required = false, validation = {}, translations = {}, randomize, answersFrom, rows, media }: QuestionInput) {
     if (isNil(id)) {
       throw new TypeError('Question requires an id');
     }
@@ -120,6 +125,7 @@ export class Question {
     this.randomize = randomize;
     this.answersFrom = answersFrom === undefined ? undefined : { ...answersFrom };
     this.rows = rows?.map((row) => Answer.from(row));
+    this.media = mediaList(media);
   }
 
   /** Wraps a plain object (e.g. deserialized JSON) in a Question; passes Questions through. */

@@ -81,7 +81,7 @@ All bodies are JSON. 🔑 marks creator routes that need the API key when one is
 | 🔑 `GET /definitions/:id/quotas` | Each quota's `limit`, completed `count` and whether it is `full` (`quotaStatus()`). |
 | 🔑 `GET /definitions/:id/responses.csv` | One row per session as CSV (`toCSV()`), as a download. Query: `version`, and `abandoned=1`, `timings=1`, `context=1` for extra columns. |
 | 🔑 `GET /definitions/:id/responses.json` | The same as `{ columns, rows }` (`toRows()`). |
-| `GET /sessions/:sid` | The session view. |
+| `GET /sessions/:sid` | The session view: the current `question` and `page` (each with `displayText`, and its options in this respondent's order), `finished`, `ending`, `endingContent` (the ending's title, text and media from the definition's `endings`), `canGoBack` and the saved `state`. |
 | `POST /sessions/:sid/answers` | Answer. Body: `{ value, questionId?, text? }`, current question by default. 422 with `errors` if invalid. |
 | `POST /sessions/:sid/next` | Validate the current page and move on. 422 with `errors` if anything is missing or invalid. |
 | `POST /sessions/:sid/back` | Go back one question. 409 if there is nowhere to go. |

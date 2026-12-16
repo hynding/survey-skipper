@@ -72,3 +72,28 @@ void test('the fetch entry point has no Node-only imports, so it can run in a br
   const runtime = imports.filter((i) => !i.type).map((i) => i.from);
   assert.deepEqual(runtime, ['survey-skipper', 'survey-skipper-yaml']);
 });
+
+void test('session views carry question media, choice routes and ending content', async () => {
+  const handle = createFetchHandler({ store: new MemoryStore(), newId: () => 'story1' });
+  const post = (path: string, body: unknown) =>
+    handle(new Request(`https://anywhere.example${path}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }));
+  const story = {
+    id: 'cave',
+    mode: 'story',
+    endings: { home: { title: 'Home again', text: 'Safe and sound.' } },
+    questions: [
+      { id: 'start', text: 'A cave.', media: { src: 'cave.jpg', alt: 'A cave' }, answers: [{ value: 'in', goTo: 'deep', media: { src: 'torch.png' } }, { value: 'out', end: 'home' }] },
+      { id: 'deep', text: 'Deep.' },
+    ],
+  };
+  assert.equal((await post('/definitions', story)).status, 201);
+  const started = await json<SessionView>(await post('/definitions/cave/sessions', {}));
+  assert.deepEqual(started.question?.media, [{ src: 'cave.jpg', alt: 'A cave' }]);
+  const choices = (started.question.answers ?? []) as { media?: unknown }[];
+  const firstChoice = choices[0];
+  assert.deepEqual(firstChoice?.media, { src: 'torch.png' });
+  await post('/sessions/story1/answers', { value: 'out' });
+  const done = await json<SessionView>(await post('/sessions/story1/next', {}));
+  assert.equal(done.ending, 'home');
+  assert.deepEqual(done.endingContent, { name: 'home', title: 'Home again', text: 'Safe and sound.' });
+});

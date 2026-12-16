@@ -1,6 +1,7 @@
 import { Answer, valueKey, type AnswerInput, type AnswerValue } from './answer.js';
 import { SCHEMA_VERSION, SurveyDefinition, type SurveyDefinitionInput } from './definition.js';
 import type { Question, QuestionId } from './question.js';
+import type { MediaItem } from './media.js';
 import { compute, evaluate, type RuleData } from './rules.js';
 import { OVER_QUOTA, type Quota } from './quotas.js';
 import { scoreAnswers, type Score } from './scoring.js';
@@ -26,6 +27,14 @@ const TEMPLATE = /\{\{\s*([^{}\s]+)\s*\}\}/g;
 import { isNil } from './utils.js';
 
 /** A respondent's progress through a survey. Restores a {@link SurveySession}; {@link SurveySession.toJSON} produces it. */
+/** What {@link SurveySession.getEnding} returns: a named ending with its content from the definition's `endings`. */
+export interface EndingContent {
+  name: string;
+  title?: string;
+  text?: string;
+  media?: MediaItem[];
+}
+
 export interface SessionState {
   /** The `toJSON()` schema version the state was written with. Newer than {@link SCHEMA_VERSION} is rejected. */
   schemaVersion?: number;
@@ -270,6 +279,24 @@ export class SurveySession {
   /** The survey description in the session's locale. */
   getDescription(): string | undefined {
     return this.pick(this.definition.translations, (t) => t.description) ?? this.definition.description;
+  }
+
+  /**
+   * The ending the session finished on, with its title, text (placeholders filled in) and media from the
+   * definition's `endings`. `undefined` while the session is unfinished or finished without a named ending. An
+   * ending with no entry in `endings` comes back with only its `name`.
+   */
+  getEnding(): EndingContent | undefined {
+    if (this.ending === undefined || this.getQuestion() !== null) {
+      return undefined;
+    }
+    const ending = this.definition.endings[this.ending];
+    return {
+      name: this.ending,
+      ...(ending?.title === undefined ? {} : { title: this.renderText(ending.title, null) }),
+      ...(ending?.text === undefined ? {} : { text: this.renderText(ending.text, null) }),
+      ...(ending?.media === undefined ? {} : { media: ending.media.map((m) => ({ ...m })) }),
+    };
   }
 
   /** The session's locale: `context.locale` when it is a string, otherwise the definition's `defaultLocale`. */
@@ -825,8 +852,27 @@ export class SurveySession {
   }
 
   /**
-   * Where to go after `q`: the first matching rule (rules with an unknown target are ignored), then the answer map,
-   * then the next question in order. An `end` rule moves past the last question and records the ending.
+   * The answer option that decides where `answer` leads: the picked option with `goTo` or `end` (for multiple
+   * choice, the first in option order). Custom answers match the custom option.
+   */
+  private chosenRoute(q: Question, answer: Answer | undefined): Answer | undefined {
+    if (!answer?.isValid()) {
+      return undefined;
+    }
+    const routed = [...this.carriedOptions(q), ...q.answers].filter((o) => !isNil(o.goTo) || (o.end !== undefined && o.end.length > 0));
+    if (routed.length === 0) {
+      return undefined;
+    }
+    if (answer.isCustom) {
+      return routed.find((o) => o.isCustom);
+    }
+    const picked = new Set((Array.isArray(answer.value) ? answer.value : [answer.value]).map((v) => valueKey(v)));
+    return routed.find((o) => !o.isCustom && picked.has(valueKey(o.value)));
+  }
+
+  /**
+   * Where to go after `q`: the first matching rule (rules with an unknown target are ignored), then the picked
+   * option's `goTo` or `end`, then the answer map, then the next question in order. An `end` rule moves past the last question and records the ending.
    */
   private routeFrom(q: Question, index: number): { index: number; ending?: string } {
     if (q.rules.length > 0) {
@@ -845,6 +891,14 @@ export class SurveySession {
       }
     }
     const answer = this.answers[String(q.id)];
+    const option = this.chosenRoute(q, answer);
+    if (option?.end !== undefined && option.end.length > 0) {
+      return { index: this.questions.length, ending: option.end };
+    }
+    const optionTarget = isNil(option?.goTo) ? undefined : this.definition.indexOf(option.goTo);
+    if (optionTarget !== undefined) {
+      return { index: this.blockEntry.get(optionTarget) ?? optionTarget };
+    }
     const targetId = answer?.isValid()
       ? this.definition.answerMap[String(q.id)]?.[this.definition.getAnswerKey(answer)]
       : undefined;

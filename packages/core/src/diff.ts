@@ -34,6 +34,8 @@ const SURVEY_FIELDS = [
   'sections',
   'quotas',
   'answerMap',
+  'mode',
+  'endings',
 ] as const;
 
 const QUESTION_FIELDS = [
@@ -49,9 +51,10 @@ const QUESTION_FIELDS = [
   'answersFrom',
   'rows',
   'translations',
+  'media',
 ] as const;
 
-const OPTION_FIELDS = ['text', 'isCustom', 'fixed', 'score'] as const;
+const OPTION_FIELDS = ['text', 'isCustom', 'fixed', 'score', 'media', 'goTo', 'end'] as const;
 
 /**
  * Lists what changed from definition `a` to definition `b`: survey settings, questions added, removed, moved or

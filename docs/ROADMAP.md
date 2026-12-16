@@ -1,7 +1,8 @@
 # Survey Skipper roadmap
 
 Status: both rounds are fully built. The first round is in sections 1 to 5; the second round (proposed and built on
-2026-11-21) is in section 6.
+2026-11-21) is in section 6. Later requests are in section 7, and the plan for choose-your-own-adventure stories is in
+section 8.
 
 Goal of the project: **create, manage, track, share and extend customizable surveys whose path branches on rules and
 context.** This plan maps that goal onto the library as it stands at v2.0.0 (strict TypeScript, PR #1).
@@ -247,3 +248,33 @@ None of these needs a breaking change. Each item ships as its own PR and is merg
 | ID | Feature | Where | Scope |
 | --- | --- | --- | --- |
 | UI4 | ✅ Built (`apps/web` 0.8). **Form editor in the builder.** A Form / YAML toggle: the form edits settings, questions, options, `showIf` / `skipIf` and branching rules on the same survey as the YAML view, and switching is blocked while either side has an error. | web | M |
+| ST1 | ✅ Built (core 3.16, yaml 0.9, react 0.4, server 0.10, `apps/web` 0.10). **Choose-your-own-adventure stories with media.** Choice routes (`goTo` / `end` on answer options), `media` on questions, options and endings, `endings` content, `mode: story`, and a story layout in the web app. See section 8. | core, yaml, react, server, web | M |
+
+## 8. Choose-your-own-adventure stories (planned and built 2026-12-16)
+
+Steve asked for "choose-your-adventure stories with optional images and videos". A survey already is a branching
+graph of questions, so a story reuses it rather than adding a second model: each **question is a scene**, its **answer
+options are the choices**, and **named endings** are the story's endings.
+
+### What was missing, and the design
+
+| Need | Gap before | Design |
+| --- | --- | --- |
+| A choice leads to a scene | Only rules (`if answer == x, goTo y`) or the `answerMap`, both written away from the choice. | `goTo` / `end` on an answer option. Order: rules, then the picked option, then the answer map, then the next question. Works in surveys too. Graph edges of kind `option`, so the graph, path simulation, lint and diff all see them. |
+| Pictures and video | None. | `media` on questions (one item or a list), options (one item) and endings: `{ src, type?, alt?, caption?, poster?, autoplay?, loop? }`; `type` inferred from the extension. Audio comes for free. |
+| Safe media | n/a | Only `http(s)`, relative paths and image/video/audio `data:` URLs. `isSafeMediaSource()`; lint error `unsafe-media`; the web app does not render anything else. |
+| Endings worth reading | An ending was only a name. | `endings: { name: { title, text, media } }` on the definition, `session.getEnding()` with piped text, `endingContent` in the server's session view and the React hook. Lint warns on ending names missing from `endings`. |
+| A story feel | Progress bar, radio buttons, Next. | `mode: story`. The web app hides progress, shows choices as picture cards that advance on click, passages (no type, no options) with Continue, and an ending screen with Play again. Routing is unchanged, so Back, resume, analytics, export and webhooks all work on stories. |
+| Authoring | n/a | YAML and JSON Schema carry every new field. The builder form gets a Mode setting, media rows per question, "Leads to" and image per option, and an Endings card. |
+| Something to try | n/a | "The lighthouse keeper", an illustrated sample story in the demo (6 scenes and endings, SVGs in `apps/web/public/stories/lighthouse/`). Samples added later now reach existing demo visitors. |
+
+State such as an inventory or health is already possible with `variables`, `score` and `answered` / `skipped`.
+
+### Possible next steps (not built; need a go-ahead)
+
+| ID | Feature | Notes |
+| --- | --- | --- |
+| ST2 | **Media uploads.** `POST /media` on the server stores files next to the `FileStore` and serves them; the builder gets an upload button. | Today media must be hosted elsewhere (or in `apps/web/public`). Needs size and type limits, and a demo-mode fallback (data URLs). |
+| ST3 | **Video embeds** (YouTube, Vimeo) as `type: embed`, rendered in a sandboxed iframe with an allow-list of hosts. | Plain video files work today. |
+| ST4 | **Translated media text.** `alt` and `caption` in question and ending `translations`. | Scene text is already translatable. |
+| ST5 | **Story map in results.** A view of which choices readers take and which endings they reach, drawn on the graph. | `aggregate()` already counts endings and routes. |

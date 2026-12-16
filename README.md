@@ -14,11 +14,11 @@ a web app.
 
 | Package | Path | Version | What it is |
 | --- | --- | --- | --- |
-| [`survey-skipper`](packages/core) | `packages/core` | 3.15 | The core library, framework-agnostic and published to npm (ESM and CommonJS). Definitions and sessions, JsonLogic rules, question types and validation, pages, Back and jump navigation, piped text, translations, scoring, randomization, carry-forward options, quotas, lifecycle, timeline and analytics, CSV export, definition diff and migration, lint and route simulation, plugins and storage. |
-| [`survey-skipper-yaml`](packages/yaml) | `packages/yaml` | 0.8 | Read and write survey definitions, rules included, as YAML. |
-| [`survey-skipper-react`](packages/react) | `packages/react` | 0.3 | `useSurvey()`, a React hook that runs a session in a component. |
-| [`survey-skipper-server`](apps/server) | `apps/server` | 0.9 | An HTTP API (plain `node:http`, or any Fetch API runtime) for definitions, sessions, responses, stats, quotas and webhooks, over any `SurveyStore`. |
-| [`survey-skipper-web`](apps/web) | `apps/web` | 0.9 | The web app (Vite + React, private): survey list, YAML builder with live lint, graph, preview and diff, the respondent app, results dashboard, and share links and embeds. Has a server-free demo mode for GitHub Pages. |
+| [`survey-skipper`](packages/core) | `packages/core` | 3.16 | The core library, framework-agnostic and published to npm (ESM and CommonJS). Definitions and sessions, JsonLogic rules, choose-your-own-adventure stories with media, question types and validation, pages, Back and jump navigation, piped text, translations, scoring, randomization, carry-forward options, quotas, lifecycle, timeline and analytics, CSV export, definition diff and migration, lint and route simulation, plugins and storage. |
+| [`survey-skipper-yaml`](packages/yaml) | `packages/yaml` | 0.9 | Read and write survey definitions, rules included, as YAML. |
+| [`survey-skipper-react`](packages/react) | `packages/react` | 0.4 | `useSurvey()`, a React hook that runs a session in a component. |
+| [`survey-skipper-server`](apps/server) | `apps/server` | 0.10 | An HTTP API (plain `node:http`, or any Fetch API runtime) for definitions, sessions, responses, stats, quotas and webhooks, over any `SurveyStore`. |
+| [`survey-skipper-web`](apps/web) | `apps/web` | 0.10 | The web app (Vite + React, private): survey list, YAML builder with live lint, graph, preview and diff, the respondent app (surveys and illustrated stories), results dashboard, and share links and embeds. Has a server-free demo mode for GitHub Pages. |
 
 How they fit together:
 

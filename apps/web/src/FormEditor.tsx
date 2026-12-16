@@ -1,9 +1,20 @@
 import { useRef, useState } from 'react';
-import type { AnswerInput, Condition, QuestionId, QuestionInput, Rule, SurveyDefinitionInput, SurveyStatus } from 'survey-skipper';
+import type {
+  AnswerInput,
+  Condition,
+  Ending,
+  MediaItem,
+  QuestionId,
+  QuestionInput,
+  Rule,
+  SurveyDefinitionInput,
+  SurveyMode,
+  SurveyStatus,
+} from 'survey-skipper';
 
 /**
  * The builder's form view: edits the survey's settings, questions, answer options, `showIf` / `skipIf` and branching
- * rules with form controls. It works on the same plain definition the YAML view parses to; fields it has no control
+ * rules, media, choice routes and endings with form controls. It works on the same plain definition the YAML view parses to; fields it has no control
  * for (translations, validation, variables, quotas, the answer map and so on) are kept as they are.
  */
 export interface FormEditorProps {
@@ -34,6 +45,11 @@ function textOf(value: unknown): string {
     return String(value);
   }
   return value === undefined || value === null ? '' : JSON.stringify(value);
+}
+
+/** Media written as one item or a list, as a list. */
+function mediaOf(media: MediaItem | MediaItem[] | undefined): MediaItem[] {
+  return media === undefined ? [] : Array.isArray(media) ? media : [media];
 }
 
 /** Leaves a key out rather than setting it to an empty value, so the YAML stays tidy. */
@@ -98,6 +114,13 @@ export function FormEditor({ value, onChange }: FormEditorProps) {
               {STATUSES.map((s) => <option key={s} value={s}>{s === '' ? '(open)' : s}</option>)}
             </select>
           </label>
+          <label>
+            <span>Mode</span>
+            <select value={value.mode ?? ''} onChange={(e) => { set('mode', e.target.value === '' ? undefined : e.target.value as SurveyMode); }}>
+              <option value="">survey</option>
+              <option value="story">story (choose your own adventure)</option>
+            </select>
+          </label>
           <Field label="Max responses" type="number" value={textOf(value.maxResponses)} onChange={(t) => { set('maxResponses', t === '' ? undefined : Number(t)); }} />
           <Field label="Opens at" placeholder="2027-01-01T09:00:00Z" value={value.opensAt ?? ''} onChange={(t) => { set('opensAt', t); }} />
           <Field label="Closes at" placeholder="2027-02-01T09:00:00Z" value={value.closesAt ?? ''} onChange={(t) => { set('closesAt', t); }} />
@@ -119,14 +142,22 @@ export function FormEditor({ value, onChange }: FormEditorProps) {
           count={questions.length}
           question={q}
           ids={ids}
-          inbound={questions.reduce((n, other, j) => n + (j === i ? 0 : (other.rules ?? []).filter((r) => r.goTo !== undefined && String(r.goTo) === String(q.id)).length), 0)}
+          inbound={questions.reduce(
+            (n, other, j) =>
+              n +
+              (j === i
+                ? 0
+                : [...(other.rules ?? []), ...((other.answers ?? []) as AnswerInput[])].filter((r) => r.goTo !== undefined && String(r.goTo) === String(q.id)).length),
+            0,
+          )}
           onChange={(next) => { updateQuestion(i, next); }}
           onMove={(by) => { move(i, by); }}
           onRemove={() => { remove(i); }}
         />
       ))}
       <button type="button" className="add" onClick={add}>Add question</button>
-      <p className="note">Translations, validation, variables, quotas and the answer map are kept as they are; edit them in YAML.</p>
+      <EndingsEditor endings={value.endings ?? {}} onChange={(next) => { set('endings', Object.keys(next).length > 0 ? next : undefined); }} />
+      <p className="note">Translations, validation, variables, quotas, the answer map and media captions are kept as they are; edit them in YAML.</p>
     </div>
   );
 }
@@ -234,6 +265,7 @@ function QuestionCard({ index, count, question: q, ids, inbound, onChange, onMov
           <span>Question text</span>
           <textarea rows={2} value={q.text ?? ''} onChange={(e) => { set('text', e.target.value); }} />
         </label>
+        <MediaEditor label={`${name} media`} media={mediaOf(q.media)} onChange={(next) => { set('media', next.length > 0 ? next : undefined); }} />
         <Field label="Section" value={q.section ?? ''} onChange={(t) => { set('section', t); }} />
         <label className="check">
           <input type="checkbox" checked={q.required === true} onChange={(e) => { set('required', e.target.checked ? true : undefined); }} />
@@ -248,6 +280,7 @@ function QuestionCard({ index, count, question: q, ids, inbound, onChange, onMov
           options={answers}
           onChange={(next) => { set('answers', next.length > 0 ? next : undefined); }}
           withScore
+          routes={type === 'matrix' ? undefined : ids.filter((id) => id !== q.id)}
           randomize={q.randomize === true}
           onRandomize={(r) => { set('randomize', r ? true : undefined); }}
         />
@@ -288,11 +321,13 @@ interface OptionListProps {
   options: AnswerInput[];
   onChange: (options: AnswerInput[]) => void;
   withScore?: boolean;
+  /** The questions an option can lead to. When set, each option gets "Leads to" and image controls. */
+  routes?: QuestionId[] | undefined;
   randomize?: boolean;
   onRandomize?: (randomize: boolean) => void;
 }
 
-function OptionList({ title, noun, options, onChange, withScore, randomize, onRandomize }: OptionListProps) {
+function OptionList({ title, noun, options, onChange, withScore, routes, randomize, onRandomize }: OptionListProps) {
   const update = (i: number, next: AnswerInput) => {
     onChange(options.map((o, j) => (j === i ? next : o)));
   };
@@ -306,6 +341,8 @@ function OptionList({ title, noun, options, onChange, withScore, randomize, onRa
               <th>Value</th>
               <th>Label</th>
               {withScore ? <th>Score</th> : null}
+              {routes ? <th>Leads to</th> : null}
+              {routes ? <th>Image</th> : null}
               <th><span className="visually-hidden">Actions</span></th>
             </tr>
           </thead>
@@ -333,6 +370,21 @@ function OptionList({ title, noun, options, onChange, withScore, randomize, onRa
                     />
                   </td>
                 ) : null}
+                {routes ? (
+                  <td>
+                    <OptionRoute label={`${title} ${String(i + 1)}`} option={o} ids={routes} onChange={(next) => { update(i, next); }} />
+                  </td>
+                ) : null}
+                {routes ? (
+                  <td>
+                    <input
+                      aria-label={`${title} ${String(i + 1)} image`}
+                      placeholder="https://… or path"
+                      value={o.media?.src ?? ''}
+                      onChange={(e) => { update(i, withField(o, 'media', e.target.value === '' ? undefined : { ...o.media, src: e.target.value })); }}
+                    />
+                  </td>
+                ) : null}
                 <td>
                   <button type="button" aria-label={`Remove ${noun} ${String(i + 1)}`} title={`Remove ${noun}`} onClick={() => { onChange(options.filter((_, j) => j !== i)); }}>✕</button>
                 </td>
@@ -351,6 +403,98 @@ function OptionList({ title, noun, options, onChange, withScore, randomize, onRa
         ) : null}
       </div>
     </div>
+  );
+}
+
+/** Where picking an option leads: the next question (default), a chosen question, or an ending. */
+function OptionRoute({ label, option, ids, onChange }: { label: string; option: AnswerInput; ids: QuestionId[]; onChange: (o: AnswerInput) => void }) {
+  const mode = option.end !== undefined ? 'end' : option.goTo !== undefined ? 'goTo' : '';
+  const goTo = option.goTo === undefined ? '' : String(option.goTo);
+  const without = (o: AnswerInput): AnswerInput => withField(withField(o, 'goTo', undefined), 'end', undefined);
+  return (
+    <div className="row">
+      <select
+        aria-label={`${label} leads to`}
+        value={mode === 'goTo' ? `goTo:${goTo}` : mode}
+        onChange={(e) => {
+          const v = e.target.value;
+          if (v === '') {
+            onChange(without(option));
+          } else if (v === 'end') {
+            onChange({ ...without(option), end: option.end ?? 'the_end' });
+          } else {
+            const target = v.slice('goTo:'.length);
+            onChange({ ...without(option), goTo: ids.find((id) => String(id) === target) ?? target });
+          }
+        }}
+      >
+        <option value="">(next)</option>
+        {mode === 'goTo' && !ids.some((id) => String(id) === goTo) ? <option value={`goTo:${goTo}`}>{`${goTo} (missing)`}</option> : null}
+        {ids.map((id) => <option key={String(id)} value={`goTo:${String(id)}`}>{`go to ${String(id)}`}</option>)}
+        <option value="end">end on…</option>
+      </select>
+      {mode === 'end' ? (
+        <input aria-label={`${label} ending`} className="narrow" placeholder="ending name" value={option.end ?? ''} onChange={(e) => { onChange({ ...option, end: e.target.value }); }} />
+      ) : null}
+    </div>
+  );
+}
+
+/** A list of media sources with alt text. Other media fields (caption, poster, autoplay) are kept as they are. */
+function MediaEditor({ label, media, onChange }: { label: string; media: MediaItem[]; onChange: (media: MediaItem[]) => void }) {
+  const update = (i: number, next: MediaItem) => {
+    onChange(media.map((m, j) => (j === i ? next : m)));
+  };
+  return (
+    <div className="wide media-editor">
+      <span>Images, video or audio</span>
+      {media.map((m, i) => (
+        <div className="row" key={i}>
+          <input aria-label={`${label} ${String(i + 1)} source`} placeholder="https://… or path, e.g. scenes/cave.jpg" value={m.src} onChange={(e) => { update(i, { ...m, src: e.target.value }); }} />
+          <input aria-label={`${label} ${String(i + 1)} alt text`} placeholder="Alt text" value={m.alt ?? ''} onChange={(e) => { update(i, withField(m, 'alt', e.target.value)); }} />
+          <button type="button" aria-label={`Remove ${label} ${String(i + 1)}`} title="Remove media" onClick={() => { onChange(media.filter((_, j) => j !== i)); }}>✕</button>
+        </div>
+      ))}
+      <button type="button" onClick={() => { onChange([...media, { src: '' }]); }}>Add media</button>
+    </div>
+  );
+}
+
+/** The screens shown for named endings: title, text and media. */
+function EndingsEditor({ endings, onChange }: { endings: Record<string, Ending>; onChange: (endings: Record<string, Ending>) => void }) {
+  const entries = Object.entries(endings);
+  const update = (name: string, next: Ending, rename?: string) => {
+    onChange(Object.fromEntries(entries.map(([n, e]) => (n === name ? [rename ?? n, next] : [n, e]))));
+  };
+  return (
+    <fieldset className="card endings">
+      <legend>Endings</legend>
+      <p className="note">What respondents see when a rule or choice ends the survey on a named ending.</p>
+      {entries.map(([name, ending], i) => (
+        <div className="grid ending" key={i}>
+          <Field label="Ending name" value={name} onChange={(t) => { if (t !== '' && !(t in endings)) { update(name, ending, t); } }} />
+          <Field label="Ending title" value={ending.title ?? ''} onChange={(t) => { update(name, withField(ending, 'title', t)); }} />
+          <label className="wide">
+            <span>Ending text</span>
+            <textarea rows={2} value={ending.text ?? ''} onChange={(e) => { update(name, withField(ending, 'text', e.target.value)); }} />
+          </label>
+          <MediaEditor label={`Ending ${name} media`} media={mediaOf(ending.media)} onChange={(next) => { update(name, withField(ending, 'media', next.length > 0 ? next : undefined)); }} />
+          <button type="button" className="danger wide" onClick={() => { onChange(Object.fromEntries(entries.filter(([n]) => n !== name))); }}>Remove ending {name}</button>
+        </div>
+      ))}
+      <button
+        type="button"
+        onClick={() => {
+          let n = entries.length + 1;
+          while (`ending${String(n)}` in endings) {
+            n++;
+          }
+          onChange({ ...endings, [`ending${String(n)}`]: { title: '' } });
+        }}
+      >
+        Add ending
+      </button>
+    </fieldset>
   );
 }
 

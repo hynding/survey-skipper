@@ -30,7 +30,8 @@ export function loadSurvey(text: string): SurveyDefinition {
 }
 
 /**
- * Writes a survey definition (metadata, questions, answer options, rules, `showIf` / `skipIf` and answer map) as
+ * Writes a survey definition (metadata, questions, answer options, rules, `showIf` / `skipIf`, media, endings and
+ * answer map) as
  * YAML. Given a session, writes its definition; respondent state such as answers, history and context is left out.
  */
 export function stringifySurvey(survey: SurveyDefinition | SurveySession | SurveyDefinitionInput): string {
@@ -51,6 +52,8 @@ export function stringifySurvey(survey: SurveyDefinition | SurveySession | Surve
     maxResponses: s.maxResponses,
     sections: Object.keys(s.sections).length > 0 ? s.sections : undefined,
     quotas: s.quotas.length > 0 ? s.quotas : undefined,
+    mode: s.mode,
+    endings: Object.keys(s.endings).length > 0 ? s.endings : undefined,
     questions: s.questions.map(questionDefinition),
     answerMap: Object.keys(s.answerMap).length > 0 ? s.answerMap : undefined,
   });
@@ -61,6 +64,7 @@ function questionDefinition(q: Question): Record<string, unknown> {
   return compact({
     id: q.id,
     text: q.text,
+    media: q.media?.length ? q.media : undefined,
     answers: q.answers.length > 0 ? q.answers.map(answerDefinition) : undefined,
     answersFrom: q.answersFrom,
     rows: q.rows?.length ? q.rows.map(answerDefinition) : undefined,
@@ -83,6 +87,9 @@ function answerDefinition(a: Answer): Record<string, unknown> {
     isCustom: a.isCustom ? true : undefined,
     fixed: a.fixed ? true : undefined,
     score: a.score,
+    media: a.media,
+    goTo: a.goTo,
+    end: a.end,
   });
 }
 

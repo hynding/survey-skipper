@@ -67,7 +67,7 @@ function nodeNames(definition: SurveyDefinition): { question: (id: QuestionId) =
 }
 
 function edgeLabel(edge: Edge): string {
-  if (edge.kind === 'map') {
+  if (edge.kind === 'map' || edge.kind === 'option') {
     return `= ${edge.answerKey ?? ''}`;
   }
   if (edge.condition !== undefined) {

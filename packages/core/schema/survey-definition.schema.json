@@ -127,6 +127,32 @@
         ],
         "additionalProperties": false
       }
+    },
+    "mode": {
+      "enum": [
+        "survey",
+        "story"
+      ],
+      "description": "story presents the survey as a choose-your-own-adventure."
+    },
+    "endings": {
+      "type": "object",
+      "description": "Title, text and media for each named ending.",
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          },
+          "media": {
+            "$ref": "#/$defs/mediaList"
+          }
+        },
+        "additionalProperties": false
+      }
     }
   },
   "additionalProperties": false,
@@ -197,6 +223,19 @@
         "score": {
           "type": "number",
           "description": "Points for picking this option."
+        },
+        "media": {
+          "$ref": "#/$defs/media",
+          "description": "Shown with this option, such as a picture of a story choice."
+        },
+        "goTo": {
+          "$ref": "#/$defs/id",
+          "description": "The question picking this option leads to. Checked after the question's rules and before the answer map."
+        },
+        "end": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Picking this option finishes the survey on this named ending."
         }
       },
       "additionalProperties": false
@@ -400,9 +439,64 @@
           "items": {
             "$ref": "#/$defs/answer"
           }
+        },
+        "media": {
+          "$ref": "#/$defs/mediaList",
+          "description": "Images, video or audio shown with the question."
         }
       },
       "additionalProperties": false
+    },
+    "media": {
+      "type": "object",
+      "description": "An image, video or audio clip. src must be an http(s) URL, a relative path or an image, video or audio data URL.",
+      "properties": {
+        "src": {
+          "type": "string",
+          "minLength": 1
+        },
+        "type": {
+          "enum": [
+            "image",
+            "video",
+            "audio"
+          ],
+          "description": "Inferred from the src file extension when left out, falling back to image."
+        },
+        "alt": {
+          "type": "string"
+        },
+        "caption": {
+          "type": "string"
+        },
+        "poster": {
+          "type": "string",
+          "description": "An image shown before a video plays."
+        },
+        "autoplay": {
+          "type": "boolean"
+        },
+        "loop": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "src"
+      ],
+      "additionalProperties": false
+    },
+    "mediaList": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/media"
+        },
+        {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/media"
+          }
+        }
+      ]
     }
   }
 }

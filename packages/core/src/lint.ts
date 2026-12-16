@@ -1,5 +1,7 @@
+import { valueKey } from './answer.js';
 import type { SurveyDefinition } from './definition.js';
 import { getEdges } from './graph.js';
+import { isSafeMediaSource, type MediaItem } from './media.js';
 import { getValidator, isKnownType } from './plugins.js';
 import type { QuestionId } from './question.js';
 import type { Condition } from './rules.js';
@@ -17,7 +19,9 @@ export type LintCode =
   | 'missing-options'
   | 'unknown-type'
   | 'unknown-validator'
-  | 'quota-limit';
+  | 'quota-limit'
+  | 'unsafe-media'
+  | 'unknown-ending';
 
 export interface LintIssue {
   severity: 'error' | 'warning';
@@ -83,6 +87,19 @@ export function lintDefinition(definition: SurveyDefinition): LintIssue[] {
     if (q.answersFrom && !ids.has(String(q.answersFrom.question))) {
       issues.push({ severity: 'warning', code: 'unknown-reference', message: `"${String(q.id)}" carries options from unknown question "${String(q.answersFrom.question)}"`, questionId: q.id });
     }
+    q.answers.forEach((option) => {
+      const where = `Option "${valueKey(option.value)}" on "${String(q.id)}"`;
+      const hasGoTo = !isNil(option.goTo);
+      const hasEnd = typeof option.end === 'string' && option.end.length > 0;
+      if (hasGoTo && hasEnd) {
+        issues.push({ severity: 'error', code: 'rule-shape', message: `${where} has both "goTo" and "end"; use one`, questionId: q.id });
+      }
+      if (hasGoTo && !ids.has(String(option.goTo))) {
+        issues.push({ severity: 'error', code: 'unknown-target', message: `${where} goes to unknown question "${String(option.goTo)}"`, questionId: q.id });
+      }
+      checkMedia(option.media ? [option.media] : undefined, where, q.id, issues);
+    });
+    checkMedia(q.media, `"${String(q.id)}"`, q.id, issues);
     if (q.type === 'matrix' && (q.rows ?? []).length === 0) {
       issues.push({ severity: 'warning', code: 'missing-options', message: `"${String(q.id)}" is a matrix question with no rows`, questionId: q.id });
     }
@@ -96,6 +113,24 @@ export function lintDefinition(definition: SurveyDefinition): LintIssue[] {
       if (!ids.has(String(target))) {
         issues.push({ severity: 'error', code: 'unknown-target', message: `The answer map sends "${key}" on "${from}" to unknown question "${String(target)}"`, questionId: from });
       }
+    }
+  }
+
+  for (const [name, ending] of Object.entries(definition.endings)) {
+    checkMedia(ending.media, `Ending "${name}"`, undefined, issues);
+  }
+  if (Object.keys(definition.endings).length > 0) {
+    const named = (ending: string | undefined, where: string, questionId?: QuestionId) => {
+      if (ending !== undefined && ending.length > 0 && !(ending in definition.endings)) {
+        issues.push({ severity: 'warning', code: 'unknown-ending', message: `${where} ends on "${ending}", which has no entry in endings`, ...(questionId === undefined ? {} : { questionId }) });
+      }
+    };
+    for (const q of questions) {
+      q.rules.forEach((rule, i) => { named(rule.end, `Rule ${String(i + 1)} on "${String(q.id)}"`, q.id); });
+      q.answers.forEach((option) => { named(option.end, `Option "${valueKey(option.value)}" on "${String(q.id)}"`, q.id); });
+    }
+    for (const quota of definition.quotas) {
+      named(quota.end, `Quota "${quota.id}"`);
     }
   }
 
@@ -169,6 +204,26 @@ function checkCondition(
       issues.push({ severity: 'error', code: 'invalid-pattern', message: `${where} uses an invalid regular expression`, ...at });
     }
   });
+}
+
+function checkMedia(media: MediaItem[] | undefined, where: string, questionId: QuestionId | undefined, issues: LintIssue[]): void {
+  for (const item of media ?? []) {
+    for (const [field, value] of [['src', item.src], ['poster', item.poster]] as const) {
+      // Definitions often come from JSON or YAML, so a source may not be a string at all.
+      const src: unknown = value;
+      if (src !== undefined && (typeof src !== 'string' || !isSafeMediaSource(src))) {
+        issues.push({
+          severity: 'error',
+          code: 'unsafe-media',
+          message:
+            typeof src === 'string'
+              ? `${where} has media ${field} "${src.slice(0, 40)}" that is not an http(s) URL, a relative path or an image, video or audio data URL`
+              : `${where} has a media ${field} that is not text`,
+          ...(questionId === undefined ? {} : { questionId }),
+        });
+      }
+    }
+  }
 }
 
 function walk(node: unknown, visit: (operator: string, args: unknown) => void): void {

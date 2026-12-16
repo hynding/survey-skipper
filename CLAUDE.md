@@ -14,7 +14,7 @@ strict-TypeScript packages:
 | `packages/yaml` | `survey-skipper-yaml` | `parseSurvey`, `loadSurvey`, `stringifySurvey`. Dual build. |
 | `packages/react` | `survey-skipper-react` | `useSurvey()` hook. Dual build. |
 | `apps/server` | `survey-skipper-server` | ESM only, no framework. Routes live in `src/fetch.ts` (`createFetchHandler`, browser-safe, exported as `survey-skipper-server/fetch`: keep Node-only imports out of it); `src/handler.ts` wraps it for `node:http` and adds webhooks. `FileStore`. `src/main.ts` is the CLI entry (env vars). |
-| `apps/web` | `survey-skipper-web` (private) | Vite 8 + React 19. Hash routes in `src/App.tsx`; one component file per screen (`Home`, `Builder`, `Graph`, `Preview`, `Respondent`, `Results`, `Share`, `QuestionField`). Talks to the server through `src/api.ts`. `VITE_DEMO=true` (the GitHub Pages build, `.github/workflows/pages.yml`) runs the server in the page instead (`src/demo.ts`, samples in `src/samples.ts`). |
+| `apps/web` | `survey-skipper-web` (private) | Vite 8 + React 19. Hash routes in `src/App.tsx`; one component file per screen (`Home`, `Builder`, `Graph`, `Preview`, `Respondent`, `Results`, `Share`, `QuestionField`, `Media`). Talks to the server through `src/api.ts`. `VITE_DEMO=true` (the GitHub Pages build, `.github/workflows/pages.yml`) runs the server in the page instead (`src/demo.ts`, samples in `src/samples.ts`). |
 
 Dependency order: core → yaml, react → server → web. Packages import each other's **built `dist/`**, so a
 package's typecheck and tests need its dependencies built first (`pnpm run check` and `pnpm run build` handle that).
@@ -25,6 +25,7 @@ package's typecheck and tests need its dependencies built first (`pnpm run check
   `answer.ts` the value types.
 - `session.ts` `SurveySession`: routing, pages, Back / `goTo`, events, timeline, scoring, quotas, `toJSON`.
   `survey.ts` is the deprecated 2.x `Survey` wrapper, kept until 4.0.
+- `media.ts` media items (`mediaType`, `isSafeMediaSource`) for question, option and ending `media`.
 - `rules.ts` JsonLogic evaluation and the custom operators (`answered`, `skipped`, `matches`).
 - `validation.ts`, `plugins.ts` (custom operators, question types, validators), `scoring.ts`, `quotas.ts`.
 - `builder.ts` fluent builder and condition helpers; `lint.ts`, `graph.ts`, `paths.ts`, `export.ts` (Mermaid / DOT).

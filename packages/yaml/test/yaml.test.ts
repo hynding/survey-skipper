@@ -102,3 +102,28 @@ void test('lifecycle, sections, randomizing, scores, carry-forward and matrix ro
   const json = new SurveyDefinition(parseSurvey(stringifySurvey(input))).toJSON();
   assert.deepEqual(JSON.parse(JSON.stringify(json)), JSON.parse(JSON.stringify(new SurveyDefinition(input).toJSON())));
 });
+
+void test('story mode, media, choice routes and endings survive a round-trip', () => {
+  const input = {
+    id: 'cave',
+    mode: 'story' as const,
+    endings: { rich: { title: 'Rich', text: 'Well done.', media: { src: 'gold.png', alt: 'Gold' } } },
+    questions: [
+      {
+        id: 'start',
+        text: 'A cave.',
+        media: [{ src: 'cave.jpg', alt: 'A cave' }, { src: 'drip.mp4', poster: 'drip.jpg', loop: true }],
+        answers: [
+          { value: 'in', text: 'Go in', goTo: 'gold', media: { src: 'torch.png', alt: '' } },
+          { value: 'out', end: 'home' },
+        ],
+      },
+      { id: 'gold', answers: [{ value: 'take', end: 'rich' }] },
+    ],
+  };
+  const text = stringifySurvey(input);
+  assert.match(text, /mode: story/);
+  const json = new SurveyDefinition(parseSurvey(text)).toJSON();
+  assert.deepEqual(JSON.parse(JSON.stringify(json)), JSON.parse(JSON.stringify(new SurveyDefinition(input).toJSON())));
+  assert.equal(json.questions[0]?.answers?.[0]?.goTo, 'gold');
+});
